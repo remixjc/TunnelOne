@@ -22,7 +22,7 @@
   };
   const fields = items => `<dl class="to-details">${items.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd class="to-mono">${esc(value || '—')}</dd></div>`).join('')}</dl>`;
   const section = (title, description, content, trailing = '') => `<section class="to-section"><div class="to-section-heading"><div><h3>${title}</h3>${description ? `<p class="to-subtitle">${description}</p>` : ''}</div>${trailing}</div><div class="to-section-content">${content}</div></section>`;
-  const header = (title, subtitle, actions = '') => `<div class="to-page-top"><div><h1>${esc(title)}</h1><p class="to-subtitle">${esc(subtitle)}</p></div><div class="to-row">${actions}</div></div>`;
+  const header = (title, subtitle, actions = '') => `<div class="to-page-top"><div><p class="to-page-kicker">${page === 'tunnel' ? '隧道工作区' : page === 'proxy' ? '网络策略' : page === 'logs' ? '诊断记录' : '应用偏好'}</p><h1>${esc(title)}</h1><p class="to-subtitle">${esc(subtitle)}</p></div><div class="to-row">${actions}</div></div>`;
   function overview(t) {
     const report = t.report;
     const verified = t.status === 'active' && t.proxyEnabled && t.safetyMode && report?.result === 'connected-and-checked';
@@ -41,7 +41,7 @@
     } else if (failed) {
       title = '安全启动未完成'; detail = report.reason || '检查未通过。'; stateClass = 'warn'; glyph = 'shield-alert';
     }
-    let html = `<div class="to-status-panel" aria-live="polite"><div class="to-status-icon ${stateClass}">${icon(glyph)}</div><div><div class="to-status-title">${title}</div><div class="to-status-detail">${esc(detail)}</div></div><div class="to-status-trailing"><span class="to-pill ${verified ? 'good' : ''}">${verified ? '连通检查通过' : esc(t.statusLabel)}</span></div></div>`;
+    let html = `<div class="to-status-panel" aria-live="polite"><div class="to-status-icon ${stateClass}">${icon(glyph)}</div><div class="to-status-copy"><div class="to-status-title">${title}</div><div class="to-status-detail">${esc(detail)}</div></div><div class="to-status-trailing"><span class="to-pill ${verified ? 'good' : ''}">${verified ? '连通检查通过' : esc(t.statusLabel)}</span></div></div>`;
     if (failed) html += `<div class="to-notice error" role="alert">${icon('circle-alert')}<div><strong>${esc(report.reason)}</strong><p>${esc(report.stage)}</p></div></div>`;
     const locked = t.status !== 'inactive' || t.onDemandEnabled || snapshot.saving;
     const toggle = `<label class="to-switch"><input type="checkbox" role="switch" data-action="proxy-toggle" aria-label="连接时沿用系统代理" ${t.proxyEnabled ? 'checked' : ''} ${locked ? 'disabled' : ''}><span aria-hidden="true"></span></label>`;
@@ -50,6 +50,7 @@
         ? `<div class="to-proxy-off">当前保留已有的内置 Mihomo 设置。关闭后重新打开此开关，将改为自动沿用系统代理。</div>`
         : t.proxyEnabled
         ? `<div class="to-profile-line"><div class="to-field"><span>${t.status === 'active' ? '本次代理' : '当前系统代理'}</span><strong>${esc(report?.proxySummary || snapshot.systemProxySummary || '连接时自动检测')}</strong></div></div>
+           <div class="to-connection-flow" aria-label="流量路径"><span class="to-flow-item">${icon('laptop')}应用</span>${icon('chevron-right')}<span class="to-flow-item on">${icon('shuffle')}系统代理</span>${icon('chevron-right')}<span class="to-flow-item on">${icon('shield')}WireGuard</span>${icon('chevron-right')}<span class="to-flow-item">${icon('globe')}网络</span></div>
            <div class="to-footnote">${icon('shuffle')}<span>沿用当前代理客户端和规则，不启动指定软件。连接期间同步系统代理变化，失败时回滚本次隧道。</span></div>`
         : `<div class="to-proxy-off">仅连接 WireGuard，不主动带入或同步系统代理。</div>`,
       toggle);
@@ -107,7 +108,9 @@
     root.querySelectorAll('[data-page]').forEach(el => el.classList.toggle('active', el.dataset.page === page));
     const notice = snapshot.message ? `<div class="to-notice to-message" role="alert">${icon('info')}<span>${esc(snapshot.message)}</span></div>` : '';
     main.innerHTML = notice + (page === 'proxy' ? proxyPage() : page === 'logs' ? logsPage() : page === 'settings' ? settingsPage() : tunnelPage(t));
-    window.lucide?.createIcons();
+    main.setAttribute('aria-busy', t ? String(busy(t)) : 'false');
+    main.dataset.phase = t?.status || 'empty';
+    window.lucide?.createIcons({root: main});
   }
   window.TunnelOne = {
     update(data) {

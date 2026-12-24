@@ -266,6 +266,74 @@
   #tunnel-one-prototype .to-switch{width:44px;height:30px}
   #tunnel-one-prototype .to-switch span{inset:4px 5px}
 }
+/* TunnelOne redesign: the prototype mirrors the native status cockpit. */
+#tunnel-one-prototype {
+  --to-bg: #f4f7fb; --to-fg: #152238; --to-soft: #fff; --to-sidebar: #e9eef6;
+  --to-muted: #53637b; --to-line: #dce4ef; --to-blue: #375deb; --to-onblue: #fff;
+  --to-blue-soft: #e7edff; --to-green: #159a72; --to-green-soft: #e0f5ed;
+  --to-orange: #c77b18; --to-orange-soft: #fff1d8; --to-red: #c94152; --to-red-soft: #ffe5e9;
+  --to-shadow: #1522381a; --to-radius: 16px;
+  background: var(--to-bg); color: var(--to-fg);
+}
+#tunnel-one-prototype .to-window { border-color: var(--to-line); border-radius: 18px; box-shadow: 0 18px 50px var(--to-shadow); }
+#tunnel-one-prototype .to-titlebar { min-height: 68px; background: #ffffffc9; border-bottom-color: var(--to-line); backdrop-filter: blur(14px); }
+#tunnel-one-prototype .to-brand { font-size: 15px; letter-spacing: -.2px; }
+#tunnel-one-prototype .to-brand > svg { color: var(--to-blue); width: 23px; height: 23px; }
+#tunnel-one-prototype .to-title-status { padding: 7px 11px; border: 1px solid var(--to-line); border-radius: 999px; background: #fff; }
+#tunnel-one-prototype .to-layout { grid-template-columns: 236px minmax(0, 1fr); }
+#tunnel-one-prototype .to-sidebar { background: var(--to-sidebar); padding: 24px 14px 16px; border-right-color: var(--to-line); }
+#tunnel-one-prototype .to-sidebar-heading { color: var(--to-fg); font-size: 13px; }
+#tunnel-one-prototype .to-tunnels { gap: 7px; }
+#tunnel-one-prototype .to-tunnel { min-height: 60px; padding: 12px; border-radius: 12px; }
+#tunnel-one-prototype .to-tunnel.selected { background: #fff; border-color: #cbd7ea; box-shadow: 0 5px 12px var(--to-shadow); }
+#tunnel-one-prototype .to-tunnel .to-tunnel-name { font-size: 13px; }
+#tunnel-one-prototype .to-sidebar-actions { padding: 4px 6px; gap: 5px; }
+#tunnel-one-prototype .to-side-action { min-height: 34px; border-radius: 8px; padding: 8px 7px; }
+#tunnel-one-prototype .to-side-action:hover, #tunnel-one-prototype .to-nav-item:hover { background: #ffffff80; color: var(--to-fg); }
+#tunnel-one-prototype .to-sidebar-bottom { padding-top: 28px; gap: 6px; }
+#tunnel-one-prototype .to-nav-item { min-height: 36px; border-radius: 9px; }
+#tunnel-one-prototype .to-nav-item.active { background: var(--to-blue-soft); color: var(--to-blue); }
+#tunnel-one-prototype .to-main { padding: 36px 42px 46px; }
+#tunnel-one-prototype .to-page-top { align-items: flex-end; margin-bottom: 28px; }
+#tunnel-one-prototype h1 { font-size: 29px; font-weight: 640; letter-spacing: -1px; }
+#tunnel-one-prototype .to-subtitle { font-size: 13px; margin-top: 7px; }
+#tunnel-one-prototype .to-button { min-height: 38px; padding: 8px 14px; border-radius: 9px; border-color: var(--to-line); background: #fff; font-weight: 560; transition: transform .16s ease, background .16s ease, box-shadow .16s ease; }
+#tunnel-one-prototype .to-button:hover { background: #f9fbff; box-shadow: 0 3px 8px var(--to-shadow); transform: translateY(-1px); }
+#tunnel-one-prototype .to-button.primary { background: var(--to-blue); border-color: var(--to-blue); box-shadow: 0 5px 13px #375deb3d; }
+#tunnel-one-prototype .to-main-connect { min-width: 124px; min-height: 42px; }
+#tunnel-one-prototype .to-tabs { gap: 24px; margin-bottom: 24px; }
+#tunnel-one-prototype .to-tab { min-height: 36px; }
+#tunnel-one-prototype .to-status-panel { margin-bottom: 18px; padding: 18px 20px; border: 1px solid var(--to-line); border-radius: 16px; background: #fff; box-shadow: 0 8px 20px var(--to-shadow); }
+#tunnel-one-prototype .to-status-icon { width: 52px; height: 52px; border-radius: 15px; background: var(--to-blue-soft); color: var(--to-blue); }
+#tunnel-one-prototype .to-status-icon.good { background: var(--to-green-soft); color: var(--to-green); }
+#tunnel-one-prototype .to-status-icon.warn { background: var(--to-orange-soft); color: var(--to-orange); }
+#tunnel-one-prototype .to-status-copy { min-width: 0; }
+#tunnel-one-prototype .to-status-title { font-size: 18px; font-weight: 650; letter-spacing: -.3px; }
+#tunnel-one-prototype .to-status-detail { font-size: 12px; margin-top: 4px; }
+#tunnel-one-prototype .to-status-trailing .to-pill { padding: 6px 10px; border-radius: 999px; }
+#tunnel-one-prototype .to-section { margin-top: 14px; border-radius: 16px; border-color: var(--to-line); box-shadow: 0 4px 12px #1522380b; }
+#tunnel-one-prototype .to-section-heading { padding: 16px 19px; background: #fbfcfe; }
+#tunnel-one-prototype .to-section-content { padding: 18px 19px; }
+#tunnel-one-prototype .to-section-heading h3 { font-size: 14px; font-weight: 650; }
+#tunnel-one-prototype .to-connection-flow { margin: 18px 0 4px; padding: 12px 13px; border: 1px solid var(--to-line); border-radius: 11px; background: #f8faff; }
+#tunnel-one-prototype .to-details { gap: 20px 30px; margin-top: 24px; }
+#tunnel-one-prototype .to-details dd { font-weight: 560; }
+#tunnel-one-prototype .to-footer { background: #ffffffb5; border-top-color: var(--to-line); }
+#tunnel-one-prototype .to-main[data-phase="connecting"] .to-status-icon svg { animation: to-spin 1.2s linear infinite; }
+@keyframes to-spin { to { transform: rotate(360deg); } }
+@media (prefers-color-scheme: dark) {
+  #tunnel-one-prototype { --to-bg:#121923; --to-fg:#edf3ff; --to-soft:#1b2533; --to-sidebar:#17212d; --to-muted:#99a9c1; --to-line:#2e3c50; --to-blue:#8eafff; --to-onblue:#12203c; --to-blue-soft:#24365e; --to-green:#52d5a6; --to-green-soft:#1d493f; --to-orange:#f0b66c; --to-orange-soft:#46351e; --to-red:#ff9aa7; --to-red-soft:#482934; --to-shadow:#0000003d; }
+  #tunnel-one-prototype .to-titlebar, #tunnel-one-prototype .to-footer { background: #182332d9; }
+  #tunnel-one-prototype .to-title-status, #tunnel-one-prototype .to-status-panel, #tunnel-one-prototype .to-tunnel.selected { background: #1b2533; }
+  #tunnel-one-prototype .to-section-heading { background: #1a2431; }
+  #tunnel-one-prototype .to-connection-flow { background: #172538; }
+  #tunnel-one-prototype .to-button { background: #1b2533; }
+  #tunnel-one-prototype .to-button:hover { background: #223044; }
+}
+@media (max-width: 850px) { #tunnel-one-prototype .to-layout { grid-template-columns: 196px minmax(0, 1fr); } #tunnel-one-prototype .to-main { padding: 28px 26px 34px; } }
+@media (max-width: 620px) { #tunnel-one-prototype .to-layout { grid-template-columns: 1fr; } #tunnel-one-prototype .to-main { padding: 24px 18px 30px; } #tunnel-one-prototype .to-page-top { align-items: flex-start; gap: 16px; } #tunnel-one-prototype h1 { font-size: 25px; } #tunnel-one-prototype .to-status-panel { padding: 15px; } #tunnel-one-prototype .to-status-trailing { display: none; } }
+@media (prefers-reduced-motion: reduce) { #tunnel-one-prototype .to-main[data-phase="connecting"] .to-status-icon svg { animation: none; } }
+
 </style>
 <script>
 (() => {
@@ -322,7 +390,7 @@
       if(before!==after)render();
     }
   });
-  function icons() { if (globalThis.lucide?.createIcons) lucide.createIcons({attrs:{width:17,height:17}}); }
+  function icons() { if (globalThis.lucide?.createIcons) lucide.createIcons({root, attrs:{width:17,height:17}}); }
   function toast(text) {
     const el = root.querySelector('#to-toast');
     el.textContent = text; el.hidden = false; clearTimeout(toastTimer);
@@ -421,6 +489,8 @@
     }).join('');
     root.querySelectorAll('[data-page]').forEach(el=>{el.classList.toggle('active',el.dataset.page===state.page);});
     main.innerHTML=state.page==='proxy'?proxyPage():state.page==='logs'?logsPage():state.page==='settings'?settingsPage():tunnelPage();
+    main.setAttribute('aria-busy', String(busy()));
+    main.dataset.phase = state.phase;
     const titleStatus=root.querySelector('#to-title-status');
     titleStatus.innerHTML=`<span class="to-dot ${state.active?(state.failure?'warn':'good'):''}"></span>${state.active?(busy()?'正在连接':state.appliedProxy?'隧道 + 代理':'WireGuard 已连接'):'尚未连接'}`;
     root.querySelector('#to-network-demo').disabled=!state.active||busy();
