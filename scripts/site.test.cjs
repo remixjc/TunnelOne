@@ -46,6 +46,16 @@ const { chromium } = require("playwright");
         `${releases}/download/v${version}/TunnelOne-${version}-windows-${arch}-setup.exe`);
     }
     assert.match(await page.locator('#downloads').innerText(), /默认未签名/);
+    const checkBadge = async () => {
+      const badge = page.locator(".tiny-tag");
+      assert.equal(await badge.innerText(), "正式版");
+      assert.equal(await badge.evaluate(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects().length;
+      }), 1, "Release label must stay on one line");
+    };
+    await checkBadge();
     await page.screenshot({ path: path.join(output, "desktop.png"), fullPage: true });
     await page.locator("#connect-button").click();
     await page.locator("#demo-title").filter({ hasText: "隧道与代理已就绪" }).waitFor();
@@ -61,6 +71,7 @@ const { chromium } = require("playwright");
     assert.equal(await page.locator("details").first().getAttribute("open"), "");
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 900 });
+      await checkBadge();
       const sizes = await page.evaluate(() => ({ viewport: innerWidth, scroll: document.documentElement.scrollWidth }));
       assert.ok(sizes.scroll <= sizes.viewport, `Horizontal overflow at ${width}: ${sizes.scroll}`);
     }

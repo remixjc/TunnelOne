@@ -71,9 +71,9 @@ button,a{-webkit-tap-highlight-color:transparent}
 .primary:hover{background:var(--accent-hover)}
 .secondary{border:1px solid var(--line);color:var(--text);background:var(--surface)}
 .secondary:hover{background:var(--panel)}
-.download-note{color:var(--muted);font:10px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:16px}
+.download-note{text-wrap:balance;color:var(--muted);font:10px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:16px}
 .preview-note{margin-top:28px;display:flex;align-items:flex-start;gap:10px;max-width:415px;padding-top:18px;border-top:1px solid var(--line)}
-.tiny-tag{font:8px ui-monospace,monospace;border:1px solid var(--line);color:var(--muted);padding:4px;border-radius:3px;margin-top:4px}
+.tiny-tag{flex:none;white-space:nowrap;font-size:11px;line-height:1.2;font-weight:600;border:1px solid var(--line);color:var(--muted);padding:3px 6px;border-radius:3px;}
 .preview-note p{font-size:11px;color:var(--muted);line-height:1.8;margin:0}
 .preview-note a{display:inline;color:var(--accent);margin-left:3px;text-decoration:underline;text-underline-offset:3px}
 .hero-visual{position:relative;min-width:0}
