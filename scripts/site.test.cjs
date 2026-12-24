@@ -37,9 +37,13 @@ const { chromium } = require("playwright");
     await page.goto(base);
     await page.locator("h1").waitFor();
     assert.equal(await page.locator('#downloads [data-download]').count(), 3);
+    const version = (await fs.readFile(path.join(root, '..', 'VERSION'), 'utf8')).trim();
+    const releases = 'https://github.com/remixjc/TunnelOne/releases';
+    assert.equal(await page.locator('[data-download="macos"]').getAttribute('href'),
+      `${releases}/tag/v${version}`);
     for (const arch of ['x64', 'arm64']) {
-      assert.match(await page.locator(`[data-download="windows-${arch}"]`).getAttribute('href'),
-        new RegExp(`/releases/download/v0\\.4\\.0/TunnelOne-0\\.4\\.0-windows-${arch}-setup\\.exe$`));
+      assert.equal(await page.locator(`[data-download="windows-${arch}"]`).getAttribute('href'),
+        `${releases}/download/v${version}/TunnelOne-${version}-windows-${arch}-setup.exe`);
     }
     assert.match(await page.locator('#downloads').innerText(), /默认未签名/);
     await page.screenshot({ path: path.join(output, "desktop.png"), fullPage: true });

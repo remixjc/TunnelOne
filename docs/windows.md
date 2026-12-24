@@ -4,7 +4,7 @@ TunnelOne v0.4.0 新增 Windows 原生客户端。支持 **Windows 10 2004（bui
 
 ## 安装与使用
 
-1. 从 [v0.4.0 Release](https://github.com/remixjc/TunnelOne/releases/tag/v0.4.0) 按设备架构下载 `TunnelOne-0.4.0-windows-x64-setup.exe` 或 `TunnelOne-0.4.0-windows-arm64-setup.exe`。也提供对应的 `-portable.zip` 和 `SHA256SUMS-Windows-<架构>.txt`。
+1. 从 [v0.4.1 Release](https://github.com/remixjc/TunnelOne/releases/tag/v0.4.1) 按设备架构下载 `TunnelOne-0.4.1-windows-x64-setup.exe` 或 `TunnelOne-0.4.1-windows-arm64-setup.exe`。也提供对应的 `-portable.zip` 和 `SHA256SUMS-Windows-<架构>.txt`。
 2. 安装程序在缺少 WireGuard 时安装随包提供的官方 WireGuard 1.1.1。便携版先安装包内 `Dependencies/wireguard.msi`，再运行 `TunnelOne.exe`。已有官方客户端可以继续使用。系统会要求管理员授权，以管理隧道服务；请使用自己的管理员账户，使用其他账户的凭据提升会读取那个账户的配置与代理。
 3. 导入现有 `.conf` 或 ZIP；也可新建、编辑、删除或导出配置。每个隧道单独保存“连接时沿用系统代理”偏好。标准导出只包含 WireGuard 配置，含明文私钥。
 4. 在自己的代理客户端中启用 Windows 系统代理，再连接隧道。TunnelOne 不打开代理客户端、不读取其私有配置、不指定代理端口。
