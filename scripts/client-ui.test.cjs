@@ -67,6 +67,21 @@ const { chromium } = require('playwright');
     fs.mkdirSync('build/ui-qa', { recursive: true });
     await page.screenshot({ path: 'build/ui-qa/client-connected.png' });
 
+    const stable = await page.evaluate(value => {
+      const control = document.querySelector('[data-action="connect"]');
+      const sidebarIcon = document.querySelector('.to-tunnel svg');
+      const statusIcon = document.querySelector('.to-status-icon svg');
+      control.focus();
+      for (let i = 1; i <= 100; i++) {
+        value.tunnels[0].rx = i + ' MB';
+        window.TunnelOne.update(value);
+      }
+      return document.activeElement === control && sidebarIcon.isConnected && statusIcon.isConnected;
+    }, data);
+    assert.equal(stable, true);
+    assert.equal(await page.locator('.to-metrics dd').first().innerText(), '100 MB');
+    assert.equal(await page.locator('.to-connection-flow').count(), 1);
+
     tunnel.report = { time: 'fixture-no-proxy', stage: 'WireGuard 已连接，未启用系统代理',
       result: 'connected-without-proxy', proxyApplied: false, proxySummary: '未启用系统代理', checks: [] };
     await update();
@@ -74,6 +89,7 @@ const { chromium } = require('playwright');
     assert.match(await page.locator('.to-status-detail').innerText(), /未启用系统代理/);
     assert.equal(await page.getByText('隧道与代理已连接').count(), 0);
 
+    assert.equal(await page.locator('.to-connection-flow').count(), 0);
     tunnel.proxyEnabled = false;
     await update();
     assert.equal(await page.locator('.to-status-title').innerText(), 'WireGuard 已连接');
@@ -93,6 +109,7 @@ const { chromium } = require('playwright');
     assert.match(await page.locator('.to-table').innerText(), /尚无运行记录/);
     await page.getByRole('button', { name: '代理配置', exact: true }).click();
     assert.equal(await page.getByText('内置代理', { exact: true }).count(), 0);
+    assert.equal(await page.locator('.to-nav-item.active').innerText(), '代理配置');
     assert.match(await page.locator('main').innerText(), /PAC.*绕过规则/);
     assert.equal(await page.getByText('Clash Party').count(), 0);
 

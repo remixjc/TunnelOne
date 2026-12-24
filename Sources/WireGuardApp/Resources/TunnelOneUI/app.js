@@ -3,10 +3,23 @@
   const root = document.querySelector('#tunnel-one-prototype');
   const main = document.querySelector('#to-main');
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const icon = name => `<i data-lucide="${name}" aria-hidden="true"></i>`;
+  // The bundled Lucide scans the entire document in createIcons().
+  // Build each dynamic SVG once, leaving already mounted controls untouched.
+  const icons = new Map();
+  function icon(name) {
+    if (!icons.has(name)) {
+      const key = name.replace(/(^|-)([a-z])/g, (_, prefix, letter) => letter.toUpperCase());
+      const shape = window.lucide?.icons[key];
+      if (!shape) return '';
+      const svg = window.lucide.createElement(shape);
+      svg.setAttribute('aria-hidden', 'true');
+      icons.set(name, svg.outerHTML);
+    }
+    return icons.get(name);
+  }
   const button = (text, action, style = '', disabled = false) => `<button class="to-button ${style}" data-action="${action}" ${disabled ? 'disabled' : ''}>${text}</button>`;
   let snapshot = {tunnels: [], logs: [], message: '', version: ''};
-  let selected = null, page = 'tunnel', tab = 'overview', signature = '';
+  let selected = null, page = 'tunnel', tab = 'overview', sidebarKey = '', contentKey = '';
   const current = () => snapshot.tunnels.find(t => t.id === selected);
   const busy = t => !['inactive', 'active'].includes(t.status);
   const send = (action, value) => {
@@ -49,14 +62,14 @@
       t.proxyEnabled && !t.safetyMode
         ? `<div class="to-proxy-off">当前保留已有的内置 Mihomo 设置。关闭后重新打开此开关，将改为自动沿用系统代理。</div>`
         : t.proxyEnabled
-        ? `<div class="to-profile-line"><div class="to-field"><span>${t.status === 'active' ? '本次代理' : '当前系统代理'}</span><strong>${esc(report?.proxySummary || snapshot.systemProxySummary || '连接时自动检测')}</strong></div></div>
-           <div class="to-connection-flow" aria-label="流量路径"><span class="to-flow-item">${icon('laptop')}应用</span>${icon('chevron-right')}<span class="to-flow-item on">${icon('shuffle')}系统代理</span>${icon('chevron-right')}<span class="to-flow-item on">${icon('shield')}WireGuard</span>${icon('chevron-right')}<span class="to-flow-item">${icon('globe')}网络</span></div>
+        ? `<div class="to-profile-line"><div class="to-field"><span>${t.status === 'active' ? '本次代理' : '当前系统代理'}</span><strong>${esc((t.status === 'active' && report?.proxySummary) || snapshot.systemProxySummary || '连接时自动检测')}</strong></div></div>
+           ${verified ? `<div class="to-connection-flow" aria-label="代理路径示意"><span class="to-flow-item">${icon('laptop')}应用</span>${icon('chevron-right')}<span class="to-flow-item on">${icon('shuffle')}系统代理</span>${icon('chevron-right')}<span class="to-flow-item on">${icon('shield')}WireGuard</span>${icon('chevron-right')}<span class="to-flow-item">${icon('globe')}网络</span></div>` : ''}
            <div class="to-footnote">${icon('shuffle')}<span>沿用当前代理客户端和规则，不启动指定软件。连接期间同步系统代理变化，失败时回滚本次隧道。</span></div>`
         : `<div class="to-proxy-off">仅连接 WireGuard，不主动带入或同步系统代理。</div>`,
       toggle);
     if (locked) html += `<p class="to-footnote">请断开隧道并关闭按需连接后更改代理开关。</p>`;
     html += fields([['本地地址', t.address], ['服务器', t.endpoint], ['DNS 服务器', t.dns], ['路由范围', t.allowedIPs]]);
-    if (t.status === 'active') html += `<dl class="to-metrics"><div><dt>已接收</dt><dd>${esc(t.rx || '—')}</dd></div><div><dt>已发送</dt><dd>${esc(t.tx || '—')}</dd></div><div><dt>上次握手</dt><dd>${esc(t.handshake || '尚未确认')}</dd></div></dl>`;
+    if (t.status === 'active') html += `<dl class="to-metrics"><div><dt>已接收</dt><dd></dd></div><div><dt>已发送</dt><dd></dd></div><div><dt>上次握手</dt><dd></dd></div></dl>`;
     if (report?.checks?.length) html += section('连通性检查', '最近一次连接或代理变更的实际检查结果，不代表持续监控。', report.checks.map(check => `<div class="to-setting-row"><span>${esc(check.name)}</span><span class="to-pill ${check.ok ? 'good' : ''}">${check.ok ? '通过' : '失败'} · HTTP ${esc(check.http || '无响应')}</span></div>${!check.ok && check.detail ? `<p class="to-footnote">${esc(check.detail)}${check.exitCode != null ? ` · curl ${esc(check.exitCode)}` : ''}</p>` : ''}`).join(''));
     return html;
   }
@@ -102,21 +115,37 @@
   }
   function render() {
     const t = current();
-    document.querySelector('#to-tunnels').innerHTML = snapshot.tunnels.map(item => `<button class="to-tunnel ${selected === item.id && page === 'tunnel' ? 'selected' : ''}" data-tunnel="${esc(item.id)}">${icon('shield')}<span><span class="to-tunnel-name">${esc(item.name)}</span><span class="to-tunnel-meta"><span class="to-dot ${item.status === 'active' ? 'good' : ''}"></span>${esc(item.statusLabel)}</span></span></button>`).join('');
-    document.querySelector('#to-title-status').textContent = snapshot.tunnels.find(item => item.status === 'active') ? '隧道已连接' : snapshot.tunnels.some(busy) ? '正在处理连接' : '尚未连接';
-    document.querySelector('#to-version').textContent = snapshot.version;
-    root.querySelectorAll('[data-page]').forEach(el => el.classList.toggle('active', el.dataset.page === page));
-    const notice = snapshot.message ? `<div class="to-notice to-message" role="alert">${icon('info')}<span>${esc(snapshot.message)}</span></div>` : '';
-    main.innerHTML = notice + (page === 'proxy' ? proxyPage() : page === 'logs' ? logsPage() : page === 'settings' ? settingsPage() : tunnelPage(t));
-    main.setAttribute('aria-busy', t ? String(busy(t)) : 'false');
-    main.dataset.phase = t?.status || 'empty';
-    window.lucide?.createIcons({root: main});
+    const nextSidebar = JSON.stringify([page, selected,
+      snapshot.tunnels.map(({id, name, status, statusLabel}) => [id, name, status, statusLabel])]);
+    if (sidebarKey !== nextSidebar) {
+      sidebarKey = nextSidebar;
+      document.querySelector('#to-tunnels').innerHTML = snapshot.tunnels.map(item => `<button class="to-tunnel ${selected === item.id && page === 'tunnel' ? 'selected' : ''}" data-tunnel="${esc(item.id)}">${icon('shield')}<span><span class="to-tunnel-name">${esc(item.name)}</span><span class="to-tunnel-meta"><span class="to-dot ${item.status === 'active' ? 'good' : ''}"></span>${esc(item.statusLabel)}</span></span></button>`).join('');
+      document.querySelector('#to-title-status').textContent = snapshot.tunnels.find(item => item.status === 'active') ? '隧道已连接' : snapshot.tunnels.some(busy) ? '正在处理连接' : '尚未连接';
+      root.querySelectorAll('[data-page]').forEach(el => el.classList.toggle('active', el.dataset.page === page));
+    }
+    const version = document.querySelector('#to-version');
+    if (version.textContent !== snapshot.version) version.textContent = snapshot.version;
+
+    const {rx, tx, handshake, ...tunnel} = t || {};
+    const visible = {tunnel: [tunnel, snapshot.saving, snapshot.systemProxySummary],
+      proxy: snapshot.systemProxySummary, logs: snapshot.logs, settings: snapshot.version};
+    const nextContent = JSON.stringify([page, tab, snapshot.message, visible[page]]);
+    if (contentKey !== nextContent) {
+      contentKey = nextContent;
+      const notice = snapshot.message ? `<div class="to-notice to-message" role="alert">${icon('info')}<span>${esc(snapshot.message)}</span></div>` : '';
+      main.innerHTML = notice + (page === 'proxy' ? proxyPage() : page === 'logs' ? logsPage() : page === 'settings' ? settingsPage() : tunnelPage(t));
+      main.setAttribute('aria-busy', page === 'tunnel' && t ? String(busy(t)) : 'false');
+      main.dataset.phase = page === 'tunnel' ? (t?.status || 'empty') : 'idle';
+    }
+    if (page === 'tunnel' && tab === 'overview' && t?.status === 'active') {
+      const values = [rx || '—', tx || '—', handshake || '尚未确认'];
+      main.querySelectorAll('.to-metrics dd').forEach((node, i) => {
+        if (node.textContent !== values[i]) node.textContent = values[i];
+      });
+    }
   }
   window.TunnelOne = {
     update(data) {
-      const nextSignature = JSON.stringify(data);
-      if (signature === nextSignature) return;
-      signature = nextSignature;
       snapshot = data;
       if (!snapshot.tunnels.some(t => t.id === selected)) selected = snapshot.tunnels.find(t => t.status === 'active')?.id || snapshot.tunnels[0]?.id || null;
       render();
@@ -133,6 +162,7 @@
   root.addEventListener('change', event => {
     if (event.target.dataset.action === 'proxy-toggle') send('proxy-toggle', event.target.checked);
   });
+  window.lucide?.createIcons();
   render();
   send('ready');
 })();
