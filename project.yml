@@ -11,8 +11,8 @@ settings:
     CLANG_ENABLE_OBJC_ARC: YES
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     ENABLE_HARDENED_RUNTIME: YES
-    VERSION_NAME: "0.4.1"
-    VERSION_ID: "12"
+    VERSION_NAME: "0.4.2"
+    VERSION_ID: "13"
     HEADER_SEARCH_PATHS:
       - $(SRCROOT)/Sources/Shared/Logging
       - $(SRCROOT)/Sources/WireGuardApp/ZipArchive/3rdparty/minizip
@@ -76,6 +76,7 @@ targets:
       - path: Sources/WireGuardKit
       - path: Sources/WireGuardKitC
       - path: Sources/TunnelOneShared
+        excludes: ["DesktopRelease.swift"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID_MACOS).network-extension

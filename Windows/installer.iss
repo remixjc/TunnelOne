@@ -23,6 +23,7 @@ PrivilegesRequired=admin
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=TunnelOne.Windows\app.ico
 CloseApplications=yes
 RestartApplications=no
 UninstallDisplayIcon={app}\TunnelOne.exe

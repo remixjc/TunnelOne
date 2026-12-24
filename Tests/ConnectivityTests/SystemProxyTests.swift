@@ -63,6 +63,19 @@ final class SystemProxyTests: XCTestCase {
         XCTAssertFalse(cancelled.ok)
     }
 
+    func testUnexpectedResponseIsNotAConnectivitySuccess() throws {
+        let server = try ProxyServer(socks: false, status: "200 OK")
+        defer { server.stop() }
+        let snapshot = try SystemProxySnapshot(dictionary: [
+            "HTTPEnable": 1, "HTTPProxy": "127.0.0.1", "HTTPPort": server.port
+        ])
+        let result = SystemProxyProbe.run(snapshot: snapshot, isCancelled: { false },
+            url: URL(string: "http://destination.invalid/check")!, timeout: 2)
+        XCTAssertTrue(server.receivedRequest)
+        XCTAssertEqual(result.http, "200")
+        XCTAssertFalse(result.ok)
+    }
+
     /// Local protocol fixtures deliberately use an unresolvable target. A
     /// direct fallback cannot pass; the proxy must receive and answer the request.
     final class ProxyServer {
@@ -74,7 +87,9 @@ final class SystemProxyTests: XCTestCase {
         var receivedRequest: Bool { lock.lock(); defer { lock.unlock() }; return request }
         var port: Int { Int(listener.port!.rawValue) }
 
-        init(socks: Bool) throws {
+        let status: String
+        init(socks: Bool, status: String = "204 No Content") throws {
+            self.status = status
             listener = try NWListener(using: .tcp, on: .any)
             let ready = DispatchSemaphore(value: 0)
             listener.stateUpdateHandler = { state in
@@ -128,7 +143,7 @@ final class SystemProxyTests: XCTestCase {
                 guard head.count <= 16384 else { connection.cancel(); return }
                 guard head.range(of: Data("\r\n\r\n".utf8)) != nil else { self.readHTTP(connection, buffer: head); return }
                 self.lock.lock(); self.request = true; self.lock.unlock()
-                connection.send(content: Data("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8),
+                connection.send(content: Data("HTTP/1.1 \(self.status)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8),
                                 completion: .contentProcessed { _ in connection.cancel() })
             }
         }

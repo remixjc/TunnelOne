@@ -20,7 +20,7 @@
 
 TunnelOne 是面向 **macOS 和 Windows** 的 WireGuard 客户端，为每个隧道提供「连接时沿用系统代理」设置。用户在任意代理客户端开启系统代理后，TunnelOne 沿用当前规则。连接时不启动代理客户端，不读取客户端私有配置，也不要求固定端口。
 
-**当前版本：v0.4.1（macOS build 12）。** macOS 继续按 Signed Beta 发布。Windows Preview 支持 Windows 10 2004+ / Windows 11 的 x64 与 ARM64 原生应用、安装 EXE 与便携 ZIP。Windows 安装包带官方 WireGuard MSI 和 .NET 运行时；未配置 Windows 签名证书时，TunnelOne EXE 未签名。详见 [Windows 使用、构建与边界](docs/windows.md)。
+**当前版本：v0.4.2（macOS build 13）。** macOS 继续按 Signed Beta 发布。Windows Preview 支持 Windows 10 2004+ / Windows 11 的 x64 与 ARM64 原生应用、安装 EXE 与便携 ZIP。Windows 安装包带官方 WireGuard MSI 和 .NET 运行时；未配置 Windows 签名证书时，TunnelOne EXE 未签名。详见 [Windows 使用、构建与边界](docs/windows.md)。
 
 macOS 支持独立的 HTTP / HTTPS / SOCKS 地址和端口、PAC 与绕过规则。没有系统代理时仅连接 WireGuard；已配置但无法访问时明确报错。连接期间监听来源网络服务的代理变化并更新本次隧道。新导入隧道默认启用自动沿用；保留已有隧道的开关设置和历史内置配置。实现与边界见[系统代理继承方案](docs/design/system-proxy-inheritance.md)，实际验收见[验收记录](docs/acceptance.md)。
 
@@ -51,7 +51,7 @@ TunnelOne 为每个隧道保存代理偏好。macOS 由 Network Extension 随隧
 
 ## macOS 功能与实现范围
 
-| 功能 | v0.4.1 macOS 实现 |
+| 功能 | v0.4.2 macOS 实现 |
 | --- | --- |
 | WireGuard 隧道管理 | 基于官方 macOS 客户端：新建、导入 `.conf` / ZIP、编辑、启停、删除、导出 |
 | 多对端与运行信息 | 公钥、地址、DNS、MTU、AllowedIPs、Endpoint、保活、握手与收发统计 |
@@ -95,6 +95,16 @@ TunnelOne 为每个隧道保存代理偏好。macOS 由 Network Extension 随隧
 修改代理开关前需断开隧道并关闭按需连接；新导入隧道默认自动沿用，旧隧道保留原开关状态。标准 WireGuard 导出不包含代理偏好。历史内置模式可继续使用，关闭再开启主窗口开关会改为自动沿用。按需连接同样执行扩展内检查，依赖已有代理服务可用。
 
 `examples/proxy.yaml` 是不含节点凭据的 DIRECT 示例，只用于理解格式，不提供网络服务。代理 YAML 首先做 UTF-8 与大小检查，连接时再由 YAML 解析器和 Mihomo 校验。
+
+## 手动检查更新
+
+macOS 可从应用菜单或「设置 → 关于隧行」选择「检查更新」，Windows 可从侧栏或托盘菜单进入。只在点击时查询 GitHub Releases，包含预发布版。macOS 筛选带签名版通用 DMG 的发布，Windows 按正在运行的程序架构匹配安装包。
+
+版本查询优先直连 GitHub，超时、限流或没有可用数据时自动尝试第三方节点 gh-proxy.com。节点数据可能有延迟。发现新版后单独用 HEAD 请求检查安装包的可达性，直连异常时再检查加速线路。两条下载线路都未能确认时，优先显示 GitHub 发布页。检查不下载完整安装包，也不发送隧道配置、密钥或日志。
+
+可自行选择 GitHub 直连、gh-proxy.com 加速或查看发布页。确认后交给浏览器下载，客户端不会自动安装。加速节点可以看到访问 IP 和所请求的公开资源路径。使用第三方下载时，安装前请与 GitHub 官方发布页独立核对 SHA-256。
+
+如果 macOS 显示连接前检查失败且错误码为 -1200，表示与检测网站建立 TLS 连接失败。先在代理客户端检查节点能否访问 https://www.google.com/generate_204 （正常返回 204，页面为空），必要时更换节点并重新连接。此阶段 WireGuard 尚未启动。
 
 ## 开发与构建
 
@@ -175,8 +185,8 @@ bash scripts/build.sh --signed
 发布新版本（签名凭据齐全时自动公证）：
 
 ```bash
-git tag v0.4.1
-git push origin v0.4.1
+git tag v0.4.2
+git push origin v0.4.2
 ```
 
 后续版本先更新 `VERSION` 与 `project.yml`，添加 `docs/releases/<版本>.md`，再推送对应 tag。工作流拒绝版本不一致的发布，且不会把未签名预览标成正式版。签名版本默认仍为 Beta；完成真实设备验收后才将仓库变量 `RELEASE_CHANNEL` 改为 `stable`。

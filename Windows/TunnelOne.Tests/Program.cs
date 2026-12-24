@@ -7,6 +7,67 @@ var publicKey = Convert.ToBase64String(Enumerable.Repeat((byte)9, 32).ToArray())
 var config = $"[Interface]\nPrivateKey = {privateKey}\nAddress = 10.7.0.2/32, fd00::2/128\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = {publicKey}\nAllowedIPs = 10.7.0.0/24, fd00::/64\nEndpoint = example.com:51820\n";
 int count = 0;
 void Check(bool condition, string name) { if (!condition) throw new Exception("FAIL: " + name); Console.WriteLine("PASS: " + name); count++; }
+var feed = """
+    [
+      {"tag_name":"v0.10.0","draft":false,"prerelease":true,"assets":[{"name":"TunnelOne-0.10.0-windows-arm64-setup.exe","state":"uploaded"}]},
+      {"tag_name":"v0.9.0","draft":false,"prerelease":true,"assets":[{"name":"TunnelOne-0.9.0-windows-x64-setup.exe","state":"uploaded"}]},
+      {"tag_name":"v0.11.0","draft":true},{"tag_name":"v1.0.0/other","draft":false}
+    ]
+    """;
+Check(DesktopRelease.FindUpdate(feed, new Version(0, 9, 0, 0), "arm64")?.Page ==
+    "https://github.com/remixjc/TunnelOne/releases/tag/v0.10.0", "Numeric preview release ordering");
+Check(DesktopRelease.FindUpdate(feed, new Version(0, 9, 0, 0), "x64") == null, "Architecture-specific installer");
+var installed = new Version(0, 9, 0);
+using (var direct = new HttpClient(new FakeReleaseHandler(request =>
+{
+    Check(request.RequestUri!.Host == "api.github.com" && request.Method == HttpMethod.Get, "No mirror or probe if current");
+    return new() { Content = new StringContent(feed) };
+})))
+{
+    var result = await DesktopRelease.CheckAsync(installed, "x64", direct);
+    Check(result.Release == null && result.Source == DesktopRelease.Route.GitHub, "Direct current release");
+}
+using (var fallback = new HttpClient(new FakeReleaseHandler(request =>
+{
+    if (request.RequestUri!.Host == "api.github.com") throw new TaskCanceledException();
+    if (request.Method == HttpMethod.Get)
+    {
+        Check(request.RequestUri.AbsoluteUri == "https://gh-proxy.com/https://api.github.com/repos/remixjc/TunnelOne/releases?per_page=30",
+            "Mirror feed URL");
+        return new() { Content = new StringContent(feed) };
+    }
+    Check(request.Method == HttpMethod.Head, "Only probe headers");
+    if (request.RequestUri.Host == "github.com")
+        return new(System.Net.HttpStatusCode.Redirect) { Headers = { Location = new Uri("https://release-assets.githubusercontent.com/asset") } };
+    Check(request.RequestUri.Host == "release-assets.githubusercontent.com", "Follow official asset redirect");
+    return FakeReleaseHandler.Installer();
+})))
+{
+    var result = await DesktopRelease.CheckAsync(installed, "arm64", fallback);
+    Check(result.Source == DesktopRelease.Route.Proxy && result.Download == DesktopRelease.Route.GitHub,
+        "Feed timeout does not force proxy download");
+}
+foreach (var available in new[] { true, false })
+{
+    using var downloads = new HttpClient(new FakeReleaseHandler(request =>
+    {
+        if (request.Method == HttpMethod.Get) return new() { Content = new StringContent(feed) };
+        if (request.RequestUri!.Host == "github.com")
+            return new(System.Net.HttpStatusCode.Redirect) { Headers = { Location = new Uri("https://example.org/other") } };
+        Check(request.RequestUri.AbsoluteUri == "https://gh-proxy.com/https://github.com/remixjc/TunnelOne/releases/download/v0.10.0/TunnelOne-0.10.0-windows-arm64-setup.exe",
+            "Only probe matching proxy installer after rejected redirect");
+        return available ? FakeReleaseHandler.Installer() : new() { Content = new StringContent("<html>") };
+    }));
+    var result = await DesktopRelease.CheckAsync(installed, "arm64", downloads);
+    Check(result.Release != null && result.Download == (available ? DesktopRelease.Route.Proxy : null),
+        "Download fallback preserves release if both probes fail");
+}
+using (var invalid = new HttpClient(new FakeReleaseHandler(request => new() { Content = new StringContent("<html>") })))
+{
+    try { await DesktopRelease.CheckAsync(installed, "arm64", invalid); throw new Exception("Accepted broken feeds"); }
+    catch (InvalidDataException) { Check(true, "Invalid feeds do not report up-to-date"); }
+}
+if (args.Contains("--updates-only")) return;
 void Reject(string text, string name) { try { WireGuardConfig.Validate(text); throw new Exception("Accepted invalid config: " + name); } catch (FormatException) { Check(true, name); } }
 Check(WireGuardConfig.Validate(config).Contains("fd00::/64"), "IPv4 / IPv6 portable config");
 Check(WireGuardConfig.Validate(config + $"\n[Peer]\nPublicKey = {publicKey}\nAllowedIPs = 192.168.0.0/16\n").Contains("192.168"), "multiple peers");
@@ -115,4 +176,14 @@ sealed class FakeProxy : IProxyGuard
     public int Calls, Version, FailAt;
     public string Fingerprint() => Version.ToString();
     public Task<string> VerifyAsync() { Calls++; if (Calls == FailAt) throw new IOException("Proxy unavailable"); return Task.FromResult("Verified"); }
+}
+
+sealed class FakeReleaseHandler(Func<HttpRequestMessage, HttpResponseMessage> send) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        => Task.FromResult(send(request));
+    public static HttpResponseMessage Installer() => new()
+    {
+        Content = new ByteArrayContent([1]) { Headers = { ContentType = new("application/octet-stream") } }
+    };
 }

@@ -85,6 +85,8 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
         }
     }
 
+    func updateCheckChanged() { publish() }
+
     private func publish() {
         guard isViewLoaded else { return }
         let tunnels: [[String: Any]] = manager.mapTunnels { tunnel in
@@ -116,6 +118,7 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
             return data
         }
         let data: [String: Any] = [
+            "checkingForUpdates": (NSApp.delegate as? AppDelegate)?.checkingForUpdates ?? false,
             "tunnels": tunnels, "logs": logs, "message": message, "saving": saving,
             "systemProxySummary": (try? SystemProxySnapshot(dictionary: SCDynamicStoreCopyProxies(nil) as? [String: Any] ?? [:]).summary) ?? "系统代理配置无效",
             "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
@@ -190,6 +193,7 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
         case "system-logs": handleViewLogAction()
         case "install-extension": (NSApp.delegate as? AppDelegate)?.installNetworkExtension()
         case "remove-extension": (NSApp.delegate as? AppDelegate)?.removeNetworkExtension()
+        case "check-updates": (NSApp.delegate as? AppDelegate)?.checkForUpdates()
         case "about": (NSApp.delegate as? AppDelegate)?.aboutClicked()
         default: break
         }

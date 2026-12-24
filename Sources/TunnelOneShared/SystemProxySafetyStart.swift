@@ -27,7 +27,8 @@ public struct SafetyProbe: Codable, Equatable {
     }
     public var failureDescription: String {
         let code = exitCode.map { "，curl \($0)" } ?? ""
-        return "\(name)未通过（HTTP \(http.isEmpty ? "000" : http)\(code)）" +
+        let response = http.isEmpty || http == "000" ? "未收到 HTTP 响应" : "HTTP \(http)"
+        return "\(name)未通过（\(response)\(code)）" +
             (detail.flatMap { $0.isEmpty ? nil : "：\($0)" } ?? "")
     }
 }
@@ -78,7 +79,7 @@ public struct SystemProxySafetyStart {
         // Validate the actual system settings before WireGuard can change routes.
         if proxy.hasProxy {
             let check = try environment.probe(snapshot: proxy, useSystem: false)
-            guard check.ok else { throw Failure("连接前系统代理不可用：" + check.failureDescription) }
+            guard check.ok else { throw Failure("连接前检查失败：" + check.failureDescription) }
         }
         return Preparation(sourceService: network.service, sourceInterface: network.interface, proxy: proxy)
     }

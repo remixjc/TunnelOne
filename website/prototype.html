@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TunnelOne · 交互设计原型</title><style>body{margin:0;padding:24px;background:#f3f5f8;font-family:system-ui}a{color:#0768ed}.notice{max-width:1100px;margin:0 auto 16px;font-size:14px}@media(prefers-color-scheme:dark){body{background:#17181b;color:#f5f5f7}a{color:#8bb6ff}}</style><script src="assets/lucide.min.js"></script><body><p class="notice"><a href="./">← TunnelOne</a> · 设计原型，所有连接均为模拟。实际客户端功能以 README 为准。</p><div id="tunnel-one-prototype">
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><title>TunnelOne · 交互设计原型</title><style>body{margin:0;padding:24px;background:#f3f5f8;font-family:system-ui}a{color:#0768ed}.notice{max-width:1100px;margin:0 auto 16px;font-size:14px}@media(prefers-color-scheme:dark){body{background:#17181b;color:#f5f5f7}a{color:#8bb6ff}}</style><script src="assets/lucide.min.js"></script><body><p class="notice"><a href="./">← TunnelOne</a> · 设计原型，所有连接均为模拟。实际客户端功能以 README 为准。</p><div id="tunnel-one-prototype">
   <div class="to-preview">
     <div><strong>隧行</strong><span>macOS 客户端 · 交互原型，不会更改电脑网络</span></div>
     <div class="to-demo-controls">
@@ -15,7 +15,7 @@
   <div class="to-window" aria-label="隧行 macOS 客户端原型">
     <header class="to-titlebar">
       <div class="to-traffic" aria-hidden="true"><span></span><span></span><span></span></div>
-      <div class="to-brand"><i data-lucide="waypoints" aria-hidden="true"></i><span>隧行 <small>TunnelOne</small></span></div>
+      <div class="to-brand"><img width="25" height="25" alt="" src="assets/icon.svg"><span>隧行 <small>TunnelOne</small></span></div>
       <div class="to-title-status" id="to-title-status"><span class="to-dot"></span>尚未连接</div>
       <button class="to-icon-button cursor-interaction" data-action="menubar" aria-label="查看菜单栏快捷操作" data-tooltip="菜单栏快捷操作"><i data-lucide="panel-top" aria-hidden="true"></i></button>
     </header>
@@ -78,7 +78,7 @@
 #tunnel-one-prototype .to-traffic span:nth-child(2){background:light-dark(#ffbd2e,#c99d3a)}
 #tunnel-one-prototype .to-traffic span:nth-child(3){background:light-dark(#28c840,#45a35c)}
 #tunnel-one-prototype .to-brand{display:flex;align-items:center;gap:8px;font-weight:500;min-width:0}
-#tunnel-one-prototype .to-brand>svg{color:var(--to-blue);width:21px;height:21px}
+
 #tunnel-one-prototype .to-brand small{font-size:12px;color:var(--to-muted);margin-left:3px;font-weight:400}
 #tunnel-one-prototype .to-title-status{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--to-muted);font-size:12px}
 #tunnel-one-prototype .to-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--to-muted);flex-shrink:0}
@@ -278,7 +278,7 @@
 #tunnel-one-prototype .to-window { border-color: var(--to-line); border-radius: 18px; box-shadow: 0 18px 50px var(--to-shadow); }
 #tunnel-one-prototype .to-titlebar { min-height: 68px; background: #ffffffc9; border-bottom-color: var(--to-line); backdrop-filter: blur(14px); }
 #tunnel-one-prototype .to-brand { font-size: 15px; letter-spacing: -.2px; }
-#tunnel-one-prototype .to-brand > svg { color: var(--to-blue); width: 23px; height: 23px; }
+
 #tunnel-one-prototype .to-title-status { padding: 7px 11px; border: 1px solid var(--to-line); border-radius: 999px; background: #fff; }
 #tunnel-one-prototype .to-layout { grid-template-columns: 236px minmax(0, 1fr); }
 #tunnel-one-prototype .to-sidebar { background: var(--to-sidebar); padding: 24px 14px 16px; border-right-color: var(--to-line); }

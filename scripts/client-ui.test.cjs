@@ -28,10 +28,11 @@ const { chromium } = require('playwright');
       publicKey: 'UI_TEST_PUBLIC_KEY', mtu: '1420', peers: [],
       onDemandEnabled: false, onDemandDescription: '未配置',
     };
-    const data = { tunnels: [tunnel], logs: [], message: '', version: '0.3.0', saving: false,
+    const data = { tunnels: [tunnel], logs: [], message: '', version: require('../package.json').version, saving: false,
       systemProxySummary: 'HTTPS 127.0.0.1:7897 · SOCKS 127.0.0.1:1080' };
     const update = () => page.evaluate(value => window.TunnelOne.update(value), data);
     await update();
+    assert.equal(await page.locator('.to-brand img').evaluate(img => img.naturalWidth > 0), true);
     assert.match(await page.locator('main').innerText(), /HTTPS 127.0.0.1:7897/);
     assert.equal(await page.getByRole('switch').getAttribute('aria-label'), '连接时沿用系统代理');
     assert.equal(await page.locator('.to-sidebar').evaluate(el => el.getBoundingClientRect().width), 208);
@@ -103,7 +104,7 @@ const { chromium } = require('playwright');
     await update();
     assert.equal(await page.locator('.to-status-title').innerText(), '安全启动未完成');
     assert.equal(await page.getByText('隧道与代理已连接').count(), 0);
-    assert.equal(await page.getByText('失败 · HTTP 000').count(), 1);
+    assert.equal(await page.getByText('失败 · 未收到 HTTP 响应').count(), 1);
     assert.match(await page.locator('.to-footnote').allTextContents().then(values => values.join(' ')), /Failed to connect.*curl 7/);
     await page.getByRole('button', { name: '连接日志', exact: true }).click();
     assert.match(await page.locator('.to-table').innerText(), /尚无运行记录/);
@@ -113,6 +114,27 @@ const { chromium } = require('playwright');
     assert.match(await page.locator('main').innerText(), /PAC.*绕过规则/);
     assert.equal(await page.getByText('Clash Party').count(), 0);
 
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '检查更新' }).click();
+    assert.equal(await page.evaluate(() => window.nativeMessages.at(-1).action), 'check-updates');
+    data.checkingForUpdates = true;
+    await update();
+    assert.ok(await page.getByRole('button', { name: '检查中…' }).isDisabled());
+    data.checkingForUpdates = false;
+    await update();
+    await page.screenshot({ path: 'build/ui-qa/settings.png' });
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({width, height: 844});
+      const check = page.getByRole('button', { name: '检查更新' });
+      await check.scrollIntoViewIfNeeded();
+      assert.ok(await check.isEnabled());
+      assert.ok(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth));
+      await page.screenshot({path: `build/ui-qa/settings-${width}.png`});
+    }
+    await page.locator('[data-tunnel]').first().click();
+    await page.getByRole('button', {name: '重新连接'}).click();
+    assert.equal(await page.evaluate(() => window.nativeMessages.at(-1).action), 'connect');
     tunnel.name = '<img src=x onerror="window.injected=true">';
     await update();
     assert.equal(await page.evaluate(() => window.injected), undefined);

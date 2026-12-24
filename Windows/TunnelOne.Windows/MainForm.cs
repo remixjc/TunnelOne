@@ -20,6 +20,8 @@ public sealed class MainForm : Form
     private readonly FlowLayoutPanel actions = new() { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 4000 };
     private readonly NotifyIcon tray = new() { Text = "TunnelOne · 隧行", Icon = SystemIcons.Shield, Visible = true };
+    private readonly Button updates = new() { Text = "检查更新", Dock = DockStyle.Fill };
+    private readonly ToolStripMenuItem trayUpdates = new("检查更新…");
     private bool busy, closing;
     private TunnelProfile? Selected => tunnels.SelectedItem as TunnelProfile;
 
@@ -40,10 +42,11 @@ public sealed class MainForm : Form
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(20) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 235));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var sidebar = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, Padding = new Padding(0, 0, 18, 0) };
+        var sidebar = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 4, Padding = new Padding(0, 0, 18, 0) };
         sidebar.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
         sidebar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         sidebar.RowStyles.Add(new RowStyle(SizeType.Absolute, 65));
+        sidebar.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         sidebar.Controls.Add(new Label { Text = "TunnelOne\n隧行 · 我的隧道", AutoSize = true, Font = new Font(Font, FontStyle.Bold) }, 0, 0);
         tunnels.BackColor = BackColor;
         tunnels.Font = new Font(Font.FontFamily, 12);
@@ -52,6 +55,8 @@ public sealed class MainForm : Form
         var import = Button("＋ 导入 .conf / ZIP", ImportAsync);
         import.Dock = DockStyle.Fill;
         sidebar.Controls.Add(import, 0, 2);
+        updates.Click += async (_, _) => await CheckForUpdatesAsync();
+        sidebar.Controls.Add(updates, 0, 3);
         var main = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 8, ColumnCount = 1, Padding = new Padding(18), BackColor = Color.White };
         for (int i = 0; i < 7; i++) main.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         main.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -89,6 +94,8 @@ public sealed class MainForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add("打开 TunnelOne", null, (_, _) => Restore());
         menu.Items.Add("连接 / 断开", null, async (_, _) => await ExecuteAsync(ToggleAsync));
+        trayUpdates.Click += async (_, _) => { Restore(); await CheckForUpdatesAsync(); };
+        menu.Items.Add(trayUpdates);
         menu.Items.Add("断开并退出", null, (_, _) => Close());
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => Restore();
@@ -108,6 +115,62 @@ public sealed class MainForm : Form
         if (!WireGuardBackend.IsInstalled) AddLog("尚未安装官方 WireGuard for Windows。点击“安装 WireGuard”，完成后可直接连接。");
         AddLog("Windows 使用已有用户系统代理，不修改全局代理。PAC / 绕过规则可能选择直连；忽略系统代理的应用不受此检查保证。");
         timer.Start();
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (!updates.Enabled || closing) return;
+        updates.Enabled = trayUpdates.Enabled = false;
+        updates.Text = "检查中…";
+        try
+        {
+            var current = Assembly.GetExecutingAssembly().GetName().Version!;
+            var result = await DesktopRelease.CheckAsync(current);
+            if (closing || IsDisposed) return;
+            var version = current.ToString(3);
+            if (result.Release is not { } release)
+            {
+                var status = result.Source == DesktopRelease.Route.GitHub ? $"当前版本 {version} 已是最新版本。"
+                    : $"当前版本为 {version}。gh-proxy.com 暂未发现新版，结果可能有延迟。";
+                MessageBox.Show(this, status, "检查更新");
+                return;
+            }
+            var channel = release.Prerelease ? "（预发布版）" : "";
+            var origin = result.Source == DesktopRelease.Route.GitHub ? "GitHub" : "gh-proxy.com";
+            var github = new TaskDialogCommandLinkButton("GitHub 直连下载");
+            var proxy = new TaskDialogCommandLinkButton("加速下载 · gh-proxy.com");
+            var page = new TaskDialogCommandLinkButton("查看发布页");
+            var guidance = result.Download == null ? "未能确认下载线路，请查看发布页或手动选择。" : "请选择下载线路。";
+            var dialog = new TaskDialogPage
+            {
+                Caption = "检查更新",
+                Heading = $"发现新版本 v{release.Version}{channel}",
+                Text = $"当前版本为 {version}，版本信息来自 {origin}。{guidance}\n\n加速下载经过第三方 gh-proxy.com。安装前请核对 GitHub 发布页的 SHA-256。",
+                Buttons = result.Download switch
+                {
+                    DesktopRelease.Route.GitHub => [github, proxy, page, TaskDialogButton.Cancel],
+                    DesktopRelease.Route.Proxy => [proxy, github, page, TaskDialogButton.Cancel],
+                    _ => [page, github, proxy, TaskDialogButton.Cancel]
+                }
+            };
+            var selected = TaskDialog.ShowDialog(this, dialog);
+            if (selected == github) Open(release.Installer(DesktopRelease.Route.GitHub));
+            else if (selected == proxy) Open(release.Installer(DesktopRelease.Route.Proxy));
+            else if (selected == page) Open(release.Page);
+        }
+        catch (Exception)
+        {
+            if (!closing && !IsDisposed)
+                MessageBox.Show(this, "无法通过 GitHub 或 gh-proxy.com 获取更新，或无法打开下载链接。请检查网络、代理和默认浏览器后重试。", "检查更新");
+        }
+        finally
+        {
+            if (!closing && !IsDisposed)
+            {
+                updates.Text = "检查更新";
+                updates.Enabled = trayUpdates.Enabled = true;
+            }
+        }
     }
 
     private Button Button(string text, Func<Task> action)

@@ -52,10 +52,10 @@
       detail = checking ? report.stage : verified ? '已沿用系统代理，访问检查通过。' : withoutProxy ? '未启用系统代理，本次仅连接 WireGuard。' : t.proxyEnabled ? '隧道已建立；本次代理继承尚未验证。' : '当前按 WireGuard 配置访问网络。';
       stateClass = verified || withoutProxy || !t.proxyEnabled ? 'good' : 'warn'; glyph = verified ? 'shield-check' : 'shield';
     } else if (failed) {
-      title = '安全启动未完成'; detail = report.reason || '检查未通过。'; stateClass = 'warn'; glyph = 'shield-alert';
+      title = '安全启动未完成'; detail = report.result === 'preflight-failed' ? '请检查代理服务后重试。' : '请查看下方的检查结果。'; stateClass = 'warn'; glyph = 'shield-alert';
     }
     let html = `<div class="to-status-panel" aria-live="polite"><div class="to-status-icon ${stateClass}">${icon(glyph)}</div><div class="to-status-copy"><div class="to-status-title">${title}</div><div class="to-status-detail">${esc(detail)}</div></div><div class="to-status-trailing"><span class="to-pill ${verified ? 'good' : ''}">${verified ? '连通检查通过' : esc(t.statusLabel)}</span></div></div>`;
-    if (failed) html += `<div class="to-notice error" role="alert">${icon('circle-alert')}<div><strong>${esc(report.reason)}</strong><p>${esc(report.stage)}</p></div></div>`;
+    if (failed && !busy(t)) html += `<div class="to-notice error" role="alert">${icon('circle-alert')}<div><strong>${esc(report.reason || "检查未通过")}</strong><p>${esc(report.stage)}</p></div></div>`;
     const locked = t.status !== 'inactive' || t.onDemandEnabled || snapshot.saving;
     const toggle = `<label class="to-switch"><input type="checkbox" role="switch" data-action="proxy-toggle" aria-label="连接时沿用系统代理" ${t.proxyEnabled ? 'checked' : ''} ${locked ? 'disabled' : ''}><span aria-hidden="true"></span></label>`;
     html += section(icon('shuffle') + '连接时沿用系统代理', '自动读取已启用的系统代理；没有代理时仅连接 WireGuard。',
@@ -70,7 +70,7 @@
     if (locked) html += `<p class="to-footnote">请断开隧道并关闭按需连接后更改代理开关。</p>`;
     html += fields([['本地地址', t.address], ['服务器', t.endpoint], ['DNS 服务器', t.dns], ['路由范围', t.allowedIPs]]);
     if (t.status === 'active') html += `<dl class="to-metrics"><div><dt>已接收</dt><dd></dd></div><div><dt>已发送</dt><dd></dd></div><div><dt>上次握手</dt><dd></dd></div></dl>`;
-    if (report?.checks?.length) html += section('连通性检查', '最近一次连接或代理变更的实际检查结果，不代表持续监控。', report.checks.map(check => `<div class="to-setting-row"><span>${esc(check.name)}</span><span class="to-pill ${check.ok ? 'good' : ''}">${check.ok ? '通过' : '失败'} · HTTP ${esc(check.http || '无响应')}</span></div>${!check.ok && check.detail ? `<p class="to-footnote">${esc(check.detail)}${check.exitCode != null ? ` · curl ${esc(check.exitCode)}` : ''}</p>` : ''}`).join(''));
+    if (report?.checks?.length) html += section('连通性检查', '最近一次连接或代理变更的实际检查结果，不代表持续监控。', report.checks.map(check => `<div class="to-setting-row"><span>${esc(check.name)}</span><span class="to-pill ${check.ok ? 'good' : ''}">${check.ok ? '通过' : '失败'} · ${!check.http || check.http === '000' ? '未收到 HTTP 响应' : 'HTTP ' + esc(check.http)}</span></div>${!check.ok && check.detail ? `<p class="to-footnote">${esc(check.detail)}${check.exitCode != null ? ` · curl ${esc(check.exitCode)}` : ''}</p>` : ''}`).join(''));
     return html;
   }
   function configuration(t) {
@@ -82,9 +82,10 @@
   function tunnelPage(t) {
     if (!t) return header('隧道', '导入已有的 WireGuard 配置后，即可连接。', button(icon('download') + '导入隧道', 'import', 'primary')) + `<div class="to-empty">${icon('shield')}<p>还没有隧道</p></div>`;
     const active = t.status === 'active';
-    const connectLabel = active ? '断开连接' : busy(t) ? (t.status === 'deactivating' ? '正在断开…' : '取消连接') : '开启';
+    const retry = t.status === 'inactive' && ['failed', 'preflight-failed'].includes(t.report?.result);
+    const connectLabel = retry ? '重新连接' : active ? '断开连接' : busy(t) ? (t.status === 'deactivating' ? '正在断开…' : '取消连接') : '开启';
     let html = header(t.name, '日常上网 · WireGuard',
-      button(icon(active ? 'square' : 'power') + connectLabel, 'connect', active ? 'to-main-connect' : 'primary to-main-connect', t.status === 'deactivating') +
+      button(icon(retry ? 'refresh-cw' : active ? 'square' : 'power') + connectLabel, 'connect', active ? 'to-main-connect' : 'primary to-main-connect', t.status === 'deactivating') +
       `<button class="to-icon-button" data-action="tunnel-menu" aria-label="隧道操作">${icon('ellipsis')}</button>`);
     html += `<div class="to-tabs" role="tablist" aria-label="隧道详情">${[['overview','概览'], ['configuration','隧道配置'], ['ondemand','按需连接']].map(([key,label]) => `<button class="to-tab ${tab === key ? 'active' : ''}" role="tab" aria-selected="${tab === key}" data-tab="${key}">${label}</button>`).join('')}</div>`;
     if (tab === 'configuration') return html + configuration(t);
@@ -111,7 +112,10 @@
     return header('设置', 'macOS 系统扩展与应用信息。') +
       section('系统扩展', '系统扩展负责连接、代理同步和失败回滚。',
         `<div class="to-row">${button('安装 / 允许网络扩展', 'install-extension')}${button('移除网络扩展', 'remove-extension')}</div>`) +
-      section('关于隧行', `当前版本 ${esc(snapshot.version)}`, button('关于 TunnelOne', 'about'));
+      section('关于隧行', `当前版本 ${esc(snapshot.version)}`,
+        `<div class="to-row">${button(icon('refresh-cw') + (snapshot.checkingForUpdates ? '检查中…' : '检查更新'),
+          'check-updates', 'primary', snapshot.checkingForUpdates)}${button('关于 TunnelOne', 'about')}</div>
+         <p class="to-footnote">GitHub 直连失败时自动尝试 gh-proxy.com。包含签名 Beta 版，下载前可切换线路。</p>`);
   }
   function render() {
     const t = current();
@@ -128,7 +132,7 @@
 
     const {rx, tx, handshake, ...tunnel} = t || {};
     const visible = {tunnel: [tunnel, snapshot.saving, snapshot.systemProxySummary],
-      proxy: snapshot.systemProxySummary, logs: snapshot.logs, settings: snapshot.version};
+      proxy: snapshot.systemProxySummary, logs: snapshot.logs, settings: [snapshot.version, snapshot.checkingForUpdates]};
     const nextContent = JSON.stringify([page, tab, snapshot.message, visible[page]]);
     if (contentKey !== nextContent) {
       contentKey = nextContent;

@@ -98,6 +98,7 @@
 		9F7FF938183949F97FDF2334 /* ButtonedDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 742169C41C4F3A02CD7A81F3 /* ButtonedDetailViewController.swift */; };
 		A270235C9E3851769514D537 /* ThirdParty in Resources */ = {isa = PBXBuildFile; fileRef = 1EED7860E5BAC29F92F5E501 /* ThirdParty */; };
 		A2B4E1CAE4BAE419D3A6FE74 /* Logger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1831259521D60ECB57C76225 /* Logger.swift */; };
+		A5C27BF59BE4BF9C5F03D94D /* DesktopRelease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ABD5EC6FF75A70EB6215287 /* DesktopRelease.swift */; };
 		A7A3F97B6F329DB991E19FDA /* ProxySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7435D4C0B919AF9AE5ED02ED /* ProxySettings.swift */; };
 		A7D27F025212C685B8A64D34 /* wireguard_doc_logo_22x29.png in Resources */ = {isa = PBXBuildFile; fileRef = B5214918E641D4FEDD3207A0 /* wireguard_doc_logo_22x29.png */; };
 		A8F2239F496EC9975730CE28 /* DeleteTunnelsConfirmationAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = B87E0D3839F3DD385F4C9B1A /* DeleteTunnelsConfirmationAlert.swift */; };
@@ -193,6 +194,7 @@
 		037C75EEDB0F9EC4EC01B7C9 /* fi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fi; path = fi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		07178C87FAD34266097075CC /* TunnelsListTableViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelsListTableViewController.swift; sourceTree = "<group>"; };
 		095B71A2EAC2F3358B053BE6 /* ConfTextStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfTextStorage.swift; sourceTree = "<group>"; };
+		0ABD5EC6FF75A70EB6215287 /* DesktopRelease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopRelease.swift; sourceTree = "<group>"; };
 		0D981D0EB42CC84CC68471A9 /* LoginItemHelper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LoginItemHelper.entitlements; sourceTree = "<group>"; };
 		0F22E8FF54DB332DBF7277D5 /* Base */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Base; path = Base.lproj/Localizable.strings; sourceTree = "<group>"; };
 		0FDF30B3873F86B3C6C7589C /* TunnelListRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelListRow.swift; sourceTree = "<group>"; };
@@ -384,6 +386,7 @@
 		44D6AEC0AF46906C674CDD73 /* TunnelOneShared */ = {
 			isa = PBXGroup;
 			children = (
+				0ABD5EC6FF75A70EB6215287 /* DesktopRelease.swift */,
 				7435D4C0B919AF9AE5ED02ED /* ProxySettings.swift */,
 				4CD578B1292EBA5797ED30B8 /* SafetyHTTPResponse.swift */,
 				92A51A057AD166A063E11CAA /* SystemExtensionConfiguration.swift */,
@@ -921,6 +924,7 @@
 				09B061016ED0840877F2EA26 /* ConfTextView.swift in Sources */,
 				9E42CDFA19396827D2E2B213 /* DNSServer.swift in Sources */,
 				A8F2239F496EC9975730CE28 /* DeleteTunnelsConfirmationAlert.swift in Sources */,
+				A5C27BF59BE4BF9C5F03D94D /* DesktopRelease.swift in Sources */,
 				EA65520C4EF5AC0EF708665C /* Endpoint.swift in Sources */,
 				682F53C9592CC596621ED8D8 /* ErrorPresenter.swift in Sources */,
 				64249E4A5B80DEB92B8B3495 /* ErrorPresenterProtocol.swift in Sources */,
@@ -1235,8 +1239,8 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_PRECOMPILE_BRIDGING_HEADER = NO;
 				SWIFT_VERSION = 5.0;
-				VERSION_ID = 12;
-				VERSION_NAME = 0.4.1;
+				VERSION_ID = 13;
+				VERSION_NAME = 0.4.2;
 			};
 			name = Release;
 		};
@@ -1333,8 +1337,8 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_PRECOMPILE_BRIDGING_HEADER = NO;
 				SWIFT_VERSION = 5.0;
-				VERSION_ID = 12;
-				VERSION_NAME = 0.4.1;
+				VERSION_ID = 13;
+				VERSION_NAME = 0.4.2;
 			};
 			name = Debug;
 		};

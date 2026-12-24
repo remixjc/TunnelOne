@@ -7,6 +7,7 @@ import ServiceManagement
 @NSApplicationMain
 class AppDelegate: NSObject, NSApplicationDelegate {
 
+    private(set) var checkingForUpdates = false
     var tunnelsManager: TunnelsManager?
     var tunnelsTracker: TunnelsTracker?
     var statusItemController: StatusItemController?
@@ -200,6 +201,63 @@ extension AppDelegate {
             return
         }
         SystemExtensionController.shared.deactivate()
+    }
+
+    @objc func checkForUpdates() {
+        guard !checkingForUpdates else { return }
+        checkingForUpdates = true
+        let item = NSApp.mainMenu?.items.first?.submenu?.items.first { $0.action == #selector(checkForUpdates) }
+        item?.title = "正在检查更新…"
+        manageTunnelsRootVC?.updateCheckChanged()
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        Task { @MainActor in
+            defer {
+                checkingForUpdates = false
+                item?.title = "检查更新…"
+                manageTunnelsRootVC?.updateCheckChanged()
+            }
+            let alert = NSAlert()
+            do {
+                let result = try await DesktopRelease.check(current: version)
+                if let update = result.release {
+                    showUpdate(update, version: version, source: result.source, download: result.download)
+                    return
+                }
+                alert.messageText = result.source == .github ? "已是最新版本" : "加速节点暂未发现新版"
+                alert.informativeText = "当前版本为 \(version)。" + (result.source == .github
+                    ? "没有更新的 macOS 签名版。" : "本次通过 gh-proxy.com 检查，结果可能有延迟。")
+                alert.addButton(withTitle: "好")
+                alert.runModal()
+            } catch {
+                alert.messageText = "暂时无法检查更新"
+                alert.informativeText = "GitHub 和 gh-proxy.com 均未返回可用的版本信息。请检查网络或系统代理后重试。"
+                alert.addButton(withTitle: "查看发布页")
+                alert.addButton(withTitle: "取消").keyEquivalent = "\u{1b}"
+                if alert.runModal() == .alertFirstButtonReturn {
+                    NSWorkspace.shared.open(URL(string: "https://github.com/remixjc/TunnelOne/releases")!)
+                }
+            }
+        }
+    }
+
+    private func showUpdate(_ release: DesktopRelease, version: String, source: DesktopRelease.Route,
+                            download: DesktopRelease.Route?) {
+        let alert = NSAlert()
+        alert.messageText = "发现新版本 \(release.tagName)" + (release.prerelease ? "（预发布版）" : "")
+        let origin = source == .github ? "GitHub" : "gh-proxy.com"
+        let guidance = download == nil ? "未能确认下载线路，请查看发布页或手动选择。" : "请选择下载线路。"
+        alert.informativeText = "当前版本为 \(version)，版本信息来自 \(origin)。\(guidance)\n\n加速下载经过第三方 gh-proxy.com。安装前请核对 GitHub 发布页的 SHA-256。"
+        let github = ("GitHub 直连下载", release.installer)
+        let proxy = ("加速下载 · gh-proxy.com", DesktopRelease.Route.proxy.url(release.installer))
+        let page = ("查看发布页", release.page)
+        var choices = download == .proxy ? [proxy, github, page] : [github, proxy, page]
+        if download == nil { choices = [page, github, proxy] }
+        for (title, _) in choices { alert.addButton(withTitle: title) }
+        alert.addButton(withTitle: "取消").keyEquivalent = "\u{1b}"
+        let selected = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        if choices.indices.contains(selected) {
+            NSWorkspace.shared.open(choices[selected].1)
+        }
     }
 
     @objc func aboutClicked() {
