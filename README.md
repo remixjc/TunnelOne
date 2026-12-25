@@ -20,7 +20,7 @@
 
 TunnelOne 是面向 **macOS 和 Windows** 的 WireGuard 客户端，为每个隧道提供「连接时沿用系统代理」设置。用户在任意代理客户端开启系统代理后，TunnelOne 沿用当前规则。连接时不启动代理客户端，不读取客户端私有配置，也不要求固定端口。
 
-**当前正式版 v1.0.3（macOS build 16）。** macOS 提供 Developer ID 签名和 Apple 公证的通用版。Windows 支持 Windows 10 2004+ / Windows 11 的 x64 与 ARM64 原生应用、安装 EXE 与便携 ZIP。Windows 安装包带官方 WireGuard MSI 和 .NET 运行时；未配置 Windows 签名证书时，TunnelOne EXE 未签名。详见 [Windows 使用、构建与边界](docs/windows.md)。
+**当前正式版 v1.0.4（macOS build 17）。** macOS 提供 Developer ID 签名和 Apple 公证的通用版。Windows 支持 Windows 10 2004+ / Windows 11 的 x64 与 ARM64 原生应用、安装 EXE 与便携 ZIP。Windows 安装包带官方 WireGuard MSI 和 .NET 运行时；未配置 Windows 签名证书时，TunnelOne EXE 未签名。详见 [Windows 使用、构建与边界](docs/windows.md)。
 
 macOS 支持独立的 HTTP / HTTPS / SOCKS 地址和端口、PAC 与绕过规则。没有系统代理时仅连接 WireGuard；已配置但无法访问时明确报错。连接期间监听来源网络服务的代理变化并更新本次隧道。新导入隧道默认启用自动沿用；保留已有隧道的开关设置和历史内置配置。实现与边界见[系统代理继承方案](docs/design/system-proxy-inheritance.md)，实际验收见[验收记录](docs/acceptance.md)。
 
@@ -51,7 +51,7 @@ TunnelOne 为每个隧道保存代理偏好。macOS 由 Network Extension 随隧
 
 ## macOS 功能与实现范围
 
-| 功能 | v1.0.3 macOS 实现 |
+| 功能 | v1.0.4 macOS 实现 |
 | --- | --- |
 | WireGuard 隧道管理 | 基于官方 macOS 客户端：新建、导入 `.conf` / ZIP、编辑、启停、删除、导出 |
 | 多对端与运行信息 | 公钥、地址、DNS、MTU、AllowedIPs、Endpoint、保活、握手与收发统计 |
