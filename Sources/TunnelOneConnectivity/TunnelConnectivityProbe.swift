@@ -19,6 +19,11 @@ extension NWTCPConnection: ProbeTCPConnection {}
 
 /// Require this provider's interface and explicitly bypass system proxies.
 enum TunnelConnectivityProbe {
+    static let primaryHost = "www.baidu.com"
+    // This HTTPS endpoint has a certificate for the IPv4 address itself.
+    // No DNS query, custom trust handler or follow-up redirect is needed.
+    static let backupHost = "1.12.12.12"
+
     static func run(provider: NEPacketTunnelProvider, isCancelled: @escaping () -> Bool) -> SafetyProbe {
         if #available(macOS 15, *) {
             guard let interface = provider.virtualInterface else {
@@ -26,13 +31,15 @@ enum TunnelConnectivityProbe {
                                    detail: "本次 WireGuard 接口尚未就绪。",
                                    transport: "WireGuard 隧道内 HTTPS")
             }
-            return Operation(connection: DirectTLSConnection(interface: interface),
-                             isCancelled: isCancelled).run()
+            return Operation(connection: DirectTLSConnection(interface: interface, host: primaryHost),
+                             isCancelled: isCancelled, makeBackup: {
+                DirectTLSConnection(interface: interface, host: backupHost)
+            }).run()
         }
         // macOS 13/14 do not expose virtualInterface. Keep their compatibility
         // path; any proxy/path conflict remains a failed check, never success.
         let connection = provider.createTCPConnectionThroughTunnel(
-            to: NWHostEndpoint(hostname: "www.baidu.com", port: "443"),
+            to: NWHostEndpoint(hostname: primaryHost, port: "443"),
             enableTLS: true, tlsParameters: nil, delegate: nil)
         let operation = Operation(connection: connection, isCancelled: isCancelled)
         return operation.run()
@@ -54,8 +61,8 @@ enum TunnelConnectivityProbe {
         var state: NWTCPConnectionState { lock.lock(); defer { lock.unlock() }; return currentState }
         var error: Error? { lock.lock(); defer { lock.unlock() }; return currentError }
 
-        init(interface: Network.NWInterface) {
-            connection = NWConnection(host: "www.baidu.com", port: 443,
+        init(interface: Network.NWInterface, host: String) {
+            connection = NWConnection(host: NWEndpoint.Host(host), port: 443,
                                       using: TunnelConnectivityProbe.directParameters(interface: interface))
             connection.stateUpdateHandler = { [weak self] state in
                 guard let self = self else { return }
@@ -91,102 +98,158 @@ enum TunnelConnectivityProbe {
         func cancel() { connection.cancel() }
     }
 
+    /// Both requests share a serial queue and deadlines. A stalled resolver
+    /// must neither block the IP request nor outlive a successful check.
     final class Operation {
-        let connection: ProbeTCPConnection
-        let isCancelled: () -> Bool
-        let connectTimeout: TimeInterval
-        let responseTimeout: TimeInterval
-        let queue = DispatchQueue(label: "TunnelOne.DirectConnectivity")
-        let completed = DispatchSemaphore(value: 0)
-        var result: SafetyProbe?
-        var sent = false
-        var head = Data()
-        var poll: DispatchSourceTimer?
-        let started = ProcessInfo.processInfo.systemUptime
+        private final class Attempt {
+            let connection: ProbeTCPConnection
+            let host: String
+            var sent = false
+            var head = Data()
+            var failure: SafetyProbe?
+
+            init(_ connection: ProbeTCPConnection, host: String) {
+                self.connection = connection
+                self.host = host
+            }
+        }
+
+        private let primary: Attempt
+        private var backup: Attempt?
+        private let makeBackup: (() -> ProbeTCPConnection)?
+        private let backupDelay: TimeInterval
+        private let isCancelled: () -> Bool
+        private let connectTimeout: TimeInterval
+        private let responseTimeout: TimeInterval
+        private let queue = DispatchQueue(label: "TunnelOne.DirectConnectivity")
+        private let completed = DispatchSemaphore(value: 0)
+        private var result: SafetyProbe?
+        private var poll: DispatchSourceTimer?
+        private let started = ProcessInfo.processInfo.systemUptime
 
         init(connection: ProbeTCPConnection, isCancelled: @escaping () -> Bool,
-             connectTimeout: TimeInterval = 4, responseTimeout: TimeInterval = 7) {
-            self.connection = connection
+             connectTimeout: TimeInterval = 4, responseTimeout: TimeInterval = 7,
+             makeBackup: (() -> ProbeTCPConnection)? = nil, backupDelay: TimeInterval = 0.35) {
+            self.primary = Attempt(connection, host: primaryHost)
             self.isCancelled = isCancelled
             self.connectTimeout = connectTimeout
             self.responseTimeout = responseTimeout
+            self.makeBackup = makeBackup
+            self.backupDelay = backupDelay
         }
 
         func run() -> SafetyProbe {
-            queue.async {
-                let poll = DispatchSource.makeTimerSource(queue: self.queue)
-                poll.schedule(deadline: .now(), repeating: min(0.1, self.connectTimeout / 4))
-                poll.setEventHandler { [weak self] in self?.update() }
-                self.poll = poll
-                poll.resume()
-            }
-            completed.wait() // The timer bounds the operation to seven seconds.
+            let poll = DispatchSource.makeTimerSource(queue: queue)
+            poll.schedule(deadline: .now(), repeating: min(0.05, connectTimeout / 4))
+            poll.setEventHandler { [weak self] in self?.update() }
+            self.poll = poll
+            poll.resume()
+            completed.wait()
             return queue.sync { result! }
         }
 
-        func update() {
+        private func update() {
             guard result == nil else { return }
-            if isCancelled() { finish(detail: "国内直连检查已取消。"); return }
+            if isCancelled() { cancel(); return }
             let elapsed = ProcessInfo.processInfo.systemUptime - started
-            if elapsed >= responseTimeout || (!sent && elapsed >= connectTimeout) {
-                finish(detail: sent ? "隧道内 HTTPS 响应超时（7 秒）。" : "隧道内 DNS / TCP / TLS 建连超时（4 秒）。")
+            update(primary, elapsed: elapsed)
+            guard result == nil else { return }
+            if backup == nil, let makeBackup, elapsed >= backupDelay || primary.failure != nil {
+                guard elapsed < min(connectTimeout, responseTimeout) else {
+                    if let failure = primary.failure { finish(failure) }
+                    return
+                }
+                backup = Attempt(makeBackup(), host: backupHost)
+            }
+            if let backup { update(backup, elapsed: elapsed) }
+        }
+
+        private func update(_ attempt: Attempt, elapsed: TimeInterval) {
+            guard attempt.failure == nil else { return }
+            if elapsed >= responseTimeout || (!attempt.sent && elapsed >= connectTimeout) {
+                let phase = attempt === primary ? "DNS / TCP / TLS" : "TCP / TLS"
+                let message = attempt.sent ? "HTTPS 响应超时" : "\(phase) 建连超时"
+                complete(attempt, detail: "\(message)（\(Int(elapsed.rounded())) 秒）。")
                 return
             }
-            switch connection.state {
+            switch attempt.connection.state {
             case .connected:
-                guard !sent else { return }
-                sent = true
-                let request = Data("GET / HTTP/1.1\r\nHost: www.baidu.com\r\nUser-Agent: TunnelOne-SafetyCheck\r\nAccept: */*\r\nConnection: close\r\n\r\n".utf8)
-                connection.write(request) { [weak self] error in
-                    guard let self = self else { return }
+                guard !attempt.sent else { return }
+                attempt.sent = true
+                let request = Data("HEAD / HTTP/1.1\r\nHost: \(attempt.host)\r\nUser-Agent: TunnelOne-SafetyCheck\r\nAccept: */*\r\nConnection: close\r\n\r\n".utf8)
+                attempt.connection.write(request) { [weak self, weak attempt] error in
+                    guard let self, let attempt else { return }
                     self.queue.async {
-                        guard self.result == nil else { return }
-                        if let error = error { self.finish(error: error) }
-                        else { self.read() }
+                        guard self.result == nil, attempt.failure == nil else { return }
+                        if let error { self.complete(attempt, error: error) }
+                        else { self.read(attempt) }
                     }
                 }
             case .disconnected, .cancelled, .invalid:
-                finish(error: connection.error, detail: "隧道内 HTTPS 连接在收到 HTTP 响应前结束。")
+                complete(attempt, error: attempt.connection.error, detail: "HTTPS 连接提前结束。")
             case .connecting, .waiting:
                 break
             @unknown default:
-                finish(detail: "隧道内 HTTPS 连接状态未知。")
+                complete(attempt, detail: "HTTPS 连接状态未知。")
             }
         }
 
-        func read() {
-            guard result == nil else { return }
-            connection.readMinimumLength(1, maximumLength: 4096) { [weak self] data, error in
-                guard let self = self else { return }
+        private func read(_ attempt: Attempt) {
+            attempt.connection.readMinimumLength(1, maximumLength: 4096) { [weak self, weak attempt] data, error in
+                guard let self, let attempt else { return }
                 self.queue.async {
-                    guard self.result == nil else { return }
-                    if let error = error { self.finish(error: error); return }
-                    guard let data = data, !data.isEmpty else {
-                        self.finish(detail: "隧道内 HTTPS 未返回完整 HTTP 响应头。")
+                    guard self.result == nil, attempt.failure == nil else { return }
+                    if let error { self.complete(attempt, error: error); return }
+                    guard let data, !data.isEmpty else {
+                        self.complete(attempt, detail: "未返回完整 HTTP 响应头。")
                         return
                     }
-                    self.head.append(data)
+                    attempt.head.append(data)
                     do {
-                        if let code = try SafetyHTTPResponse.status(in: self.head) {
-                            self.finish(http: code, detail: (200..<400).contains(code) ? nil : "百度返回 HTTP \(code)。")
-                        } else { self.read() }
-                    } catch { self.finish(detail: error.localizedDescription) }
+                        if let code = try SafetyHTTPResponse.status(in: attempt.head) {
+                            self.complete(attempt, http: code)
+                        } else { self.read(attempt) }
+                    } catch { self.complete(attempt, detail: error.localizedDescription) }
                 }
             }
         }
 
-        func finish(http: Int = 0, error: Error? = nil, detail: String? = nil) {
-            guard result == nil else { return }
+        private func complete(_ attempt: Attempt, http: Int = 0, error: Error? = nil, detail: String? = nil) {
+            guard result == nil, attempt.failure == nil else { return }
+            if isCancelled() { cancel(); return }
+            if (200..<400).contains(http) {
+                let name = attempt === primary ? "国内直连" : "国内直连（备用 IP，未验证 DNS）"
+                finish(SafetyProbe(name: name, ok: true, http: String(http),
+                                   transport: "WireGuard 隧道内 HTTPS · \(attempt.host)"))
+                return
+            }
+
             let description = error.map { error -> String in
                 let error = error as NSError
                 return "\(error.domain) \(error.code)：\(error.localizedDescription)"
-            } ?? detail
-            result = SafetyProbe(name: "国内直连", ok: (200..<400).contains(http),
-                                 http: http == 0 ? "000" : String(http), detail: description,
-                                 transport: "WireGuard 隧道内 HTTPS")
+            } ?? detail ?? "HTTP \(http)"
+            attempt.failure = SafetyProbe(name: "国内直连", ok: false, http: http == 0 ? "000" : String(http),
+                                          detail: "\(attempt.host) \(description)", transport: "WireGuard 隧道内 HTTPS")
+            attempt.connection.cancel()
+            guard let first = primary.failure else { return }
+            guard makeBackup != nil else { finish(first); return }
+            guard let second = backup?.failure else { return }
+            let details = [first.detail, second.detail].compactMap { $0 }.joined(separator: "\n")
+            finish(SafetyProbe(name: "国内直连", ok: false, http: first.http == "000" ? second.http : first.http,
+                               detail: details, transport: first.transport))
+        }
+
+        private func cancel() {
+            finish(SafetyProbe(name: "国内直连", ok: false, http: "000", detail: "国内直连检查已取消。",
+                               transport: "WireGuard 隧道内 HTTPS"))
+        }
+
+        private func finish(_ probe: SafetyProbe) {
+            result = probe
             poll?.cancel()
             poll = nil
-            connection.cancel()
+            if primary.failure == nil { primary.connection.cancel() }
+            if let backup, backup.failure == nil { backup.connection.cancel() }
             completed.signal()
         }
     }

@@ -96,8 +96,12 @@ final class MacSystemProxySafetyEnvironment: SystemProxySafetyEnvironment {
     func tunnelConnected(interface: String) throws -> Bool {
         guard let preferences = SCPreferencesCreate(nil, "TunnelOne.SystemProxy" as CFString, nil),
               let services = SCNetworkServiceCopyAll(preferences) as? [SCNetworkService] else { return false }
+        // Asking SCNetworkConnection for every Wi-Fi, bridge and Ethernet
+        // service can block for seconds per poll. Packet tunnels are VPNs.
         for service in services {
-            guard let id = SCNetworkServiceGetServiceID(service),
+            guard let device = SCNetworkServiceGetInterface(service),
+                  SCNetworkInterfaceGetInterfaceType(device) as String? == "VPN",
+                  let id = SCNetworkServiceGetServiceID(service),
                   let connection = SCNetworkConnectionCreateWithServiceID(nil, id, nil, nil),
                   SCNetworkConnectionGetStatus(connection) == .connected,
                   let status = SCNetworkConnectionCopyExtendedStatus(connection) as? [String: Any],

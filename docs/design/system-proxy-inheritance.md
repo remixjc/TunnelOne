@@ -11,10 +11,10 @@
 1. 从 SCDynamicStore 读取主网络服务、接口与顶层生效代理。拒绝将现有 utun 主网络当作普通系统代理来源，避免盲目叠加 TUN / VPN。
 2. 规范化 HTTP、HTTPS、SOCKS 各自的主机与端口，保存 PAC URL / 内联脚本、例外列表和简单主机绕过选项。忽略禁用的旧字段和 `__SCOPED__`；启用但无效的字段明确报错。WPAD 尚不支持。
 3. 代理存在时，使用 ephemeral URLSession 的 connectionProxyDictionary 验证快照规则下的 HTTPS 请求。由 CFNetwork 处理协议、PAC 与绕过选择；PAC 返回 DIRECT 是合法规则，不强制改写为代理。
-4. 启动 WireGuardAdapter，通过 NEProxySettings 应用 HTTP / HTTPS / PAC。适配器就绪后先完成 provider 启动回调，让系统进入 Connected，再等待一秒稳定期。
+4. 启动 WireGuardAdapter，通过 NEProxySettings 应用 HTTP / HTTPS / PAC。适配器就绪后先完成 provider 启动回调。仅对接口类型为 VPN 的服务查询连接状态，核对 Connected 和本次 utun 名称，等待一秒稳定期后再核对一次。避免逐个向物理网络服务发起连接状态查询。
 5. 根据本次 utun 的 IPv4 / IPv6 服务字典定位临时服务，不能使用物理网络服务或仅凭固定 VPN 名称判断归属。NEProxySettings 没有 SOCKS 字段，因此将完整规范代理字典同步到该临时 State 服务。
 6. 核对顶层生效代理与快照相等，再使用未强制指定代理字典的 URLSession 请求 Google，记录实际系统规则访问与代理 / DIRECT 指标。不能仅凭显式指定端口的 curl 成功判定继承成功。
-7. IPv4 全隧道同时执行绑定本次接口的百度 HTTPS 直连检查；仅内网路由跳过公网直连要求，不改写 AllowedIPs。没有系统代理时不发起代理检查，报告 `connected-without-proxy`。
+7. IPv4 全隧道同时执行绑定本次接口的 HTTPS 直连检查。仅内网路由跳过公网直连要求，不改写 AllowedIPs。没有系统代理时不发起代理检查，报告 `connected-without-proxy`。
 8. 配置、同步或访问失败时保存原因并回滚本次 WireGuard；成功报告 `connected-and-checked`。Connected、握手和访问通过是不同状态，界面仅按真实数据展示。
 
 ## 配置变化与所有权
@@ -29,7 +29,8 @@
 
 - 系统代理只影响遵循它的应用，不代表全应用或 UDP 代理，也不保证代理节点的出站全部经过 WireGuard。
 - PAC 支持明确的 HTTP / HTTPS URL 与内联脚本；WPAD、文件 PAC、额外代理认证及独立 TUN / VPN 共存不承诺自动兼容。
-- 目前访问目标固定为 Google generate_204；IPv4 全隧道的直连目标为百度。目标故障可能使检查失败。系统代理检查仅接受 HTTP 204。遇到 TLS 握手失败（-1200）或连接中断（-1005）时，在同一 9 秒预算内间隔 300 毫秒重试一次，沿用原有代理规则、地址和证书验证。证书错误不重试，未收到 HTTP 响应时不展示虚构的状态码。
-- macOS 15+ 直连检查绑定 virtualInterface 并绕过代理；macOS 13/14 保留旧兼容探测路径，仍需实机验收。
+- 系统代理检查请求 Google generate_204，仅接受 HTTP 204。遇到 TLS 握手失败（-1200）或连接中断（-1005）时，在同一 9 秒预算内间隔 300 毫秒重试一次，沿用原有代理规则、地址和证书验证。证书错误不重试，未收到 HTTP 响应时不展示虚构的状态码。
+- macOS 15+ 直连检查先向 `www.baidu.com` 发送 HTTPS HEAD 请求。若请求失败或 350 毫秒仍未通过，再请求 `https://1.12.12.12/`。两条连接都绑定本次 virtualInterface，设置 preferNoProxies，使用默认 TLS 证书验证，共用 4 秒建连和 7 秒总时限。收到完整 HTTP 200–399 响应头即结束并取消另一条连接，不跟随重定向。全部失败时记录两个目标的错误并回滚。
+- 备用地址只接收 HTTPS HEAD 请求，不向它发送 DNS 查询，也不改写 DNS 设置。备用检查通过时标注「未验证 DNS」，不保证域名解析正常。仍须单独通过已启用的系统代理检查。macOS 13/14 保留原有通过隧道访问百度的兼容路径，仍需实机验收。
 - 本地网络测试启动真正的 HTTP / SOCKS 服务，使用不可解析域名，确认 HTTP、SOCKS、PAC 请求到达配置代理且绕过规则被执行；不以模拟返回值替代协议验证。
 - 同一标准系统代理入口的兼容性不等于逐个客户端实测。当前机器上的安装与联网结果记录在 acceptance.md。

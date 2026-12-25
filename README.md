@@ -20,7 +20,7 @@
 
 TunnelOne 是面向 **macOS 和 Windows** 的 WireGuard 客户端，为每个隧道提供「连接时沿用系统代理」设置。用户在任意代理客户端开启系统代理后，TunnelOne 沿用当前规则。连接时不启动代理客户端，不读取客户端私有配置，也不要求固定端口。
 
-**当前正式版 v1.0.0（macOS build 14）。** macOS 提供 Developer ID 签名和 Apple 公证的通用版。Windows 支持 Windows 10 2004+ / Windows 11 的 x64 与 ARM64 原生应用、安装 EXE 与便携 ZIP。Windows 安装包带官方 WireGuard MSI 和 .NET 运行时；未配置 Windows 签名证书时，TunnelOne EXE 未签名。详见 [Windows 使用、构建与边界](docs/windows.md)。
+**当前正式版 v1.0.1（macOS build 15）。** macOS 提供 Developer ID 签名和 Apple 公证的通用版。Windows 支持 Windows 10 2004+ / Windows 11 的 x64 与 ARM64 原生应用、安装 EXE 与便携 ZIP。Windows 安装包带官方 WireGuard MSI 和 .NET 运行时；未配置 Windows 签名证书时，TunnelOne EXE 未签名。详见 [Windows 使用、构建与边界](docs/windows.md)。
 
 macOS 支持独立的 HTTP / HTTPS / SOCKS 地址和端口、PAC 与绕过规则。没有系统代理时仅连接 WireGuard；已配置但无法访问时明确报错。连接期间监听来源网络服务的代理变化并更新本次隧道。新导入隧道默认启用自动沿用；保留已有隧道的开关设置和历史内置配置。实现与边界见[系统代理继承方案](docs/design/system-proxy-inheritance.md)，实际验收见[验收记录](docs/acceptance.md)。
 
@@ -51,7 +51,7 @@ TunnelOne 为每个隧道保存代理偏好。macOS 由 Network Extension 随隧
 
 ## macOS 功能与实现范围
 
-| 功能 | v1.0.0 macOS 实现 |
+| 功能 | v1.0.1 macOS 实现 |
 | --- | --- |
 | WireGuard 隧道管理 | 基于官方 macOS 客户端：新建、导入 `.conf` / ZIP、编辑、启停、删除、导出 |
 | 多对端与运行信息 | 公钥、地址、DNS、MTU、AllowedIPs、Endpoint、保活、握手与收发统计 |
@@ -70,7 +70,7 @@ TunnelOne 为每个隧道保存代理偏好。macOS 由 Network Extension 随隧
 
 1. 连接前读取当前生效的系统代理，分别保存 HTTP、HTTPS、SOCKS、PAC 和绕过规则。通过系统网络栈验证快照对应的访问规则。
 2. 启动用户选择的 WireGuard 隧道，优先通过 NEProxySettings 设置 HTTP / HTTPS / PAC。等待系统 Connected 与一秒稳定期后，定位属于本次接口的临时网络服务，将完整代理字典（含 SOCKS）同步到其 State。
-3. 核对实际生效的代理与快照一致，再通过默认系统代理规则请求 Google。全 IPv4 隧道同时执行绑定本次接口并绕过代理的百度 HTTPS 检查；仅内网隧道不强制接管公网路由。
+3. 核对实际生效的代理与快照一致，再通过默认系统代理规则请求 Google。全 IPv4 隧道还会通过本次接口直连百度。macOS 15 及以上若 350 毫秒内未通过，会并行尝试通过同一隧道访问 `https://1.12.12.12/`。备用 IP 通过只说明隧道能直连该地址，连通性检查会标注「未验证 DNS」。仅内网隧道跳过公网直连检查。
 4. 监听物理网络服务的代理变化，更新本次隧道并重新验证；不把自身写入的 VPN 配置作为新来源。失败时断开本次 WireGuard，保留用户的来源代理。
 5. 断开时由系统撤销该隧道的临时网络设置，不向物理网络或永久 Setup 写回旧快照。
 
@@ -185,8 +185,8 @@ bash scripts/build.sh --signed
 发布新版本（签名凭据齐全时自动公证）：
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 后续版本先更新 `VERSION` 与 `project.yml`，添加 `docs/releases/<版本>.md`，再推送对应 tag。工作流拒绝版本不一致的发布，且不会把未签名预览标成正式版。签名版本默认仍为 Beta；完成真实设备验收后才将仓库变量 `RELEASE_CHANNEL` 改为 `stable`。
