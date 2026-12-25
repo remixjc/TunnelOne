@@ -107,7 +107,7 @@ final class SystemProxySafetyStartTests: XCTestCase {
         let preparation = try policy.prepare(); env.connect(); env.connectedAfterPauses = 3
         env.onPause = { XCTAssertTrue(env.writes.isEmpty); XCTAssertTrue(env.attempted.isEmpty) }
         _ = try policy.verify(preparation, interface: "utun12")
-        XCTAssertEqual(env.pauses, 7)
+        XCTAssertEqual(env.pauses, 3)
         env.writes = []; env.attempted = []
         XCTAssertThrowsError(try policy.verify(preparation, interface: "utun12", isCancelled: { true }))
         XCTAssertTrue(env.writes.isEmpty)
@@ -118,7 +118,7 @@ final class SystemProxySafetyStartTests: XCTestCase {
         for disconnect in [false, true] {
             let env = Environment(); let policy = SystemProxySafetyStart(environment: env)
             let preparation = try policy.prepare(); env.connect()
-            if disconnect { env.onPause = { env.connected = false } } else { env.connected = false }
+            if disconnect { env.connectedAfterPauses = 1; env.onPause = { env.connected = false } } else { env.connected = false }
             XCTAssertThrowsError(try policy.verify(preparation, interface: "utun12"))
             XCTAssertTrue(env.writes.isEmpty)
             XCTAssertTrue(env.attempted.isEmpty)

@@ -28,6 +28,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }()
 
+    override func wake() {
+        adapter.resumeNetwork()
+        DispatchQueue.main.async { self.scheduleProxyRefresh() }
+    }
+
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         DispatchQueue.main.async {
             self.beginStart(options: options, completion: completionHandler)
@@ -178,11 +183,14 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     private func verifySafety(_ policy: SystemProxySafetyStart, preparation: SystemProxySafetyStart.Preparation, generation: Int) {
         let interface = adapter.interfaceName ?? ""
         let checkDirect = checkDefaultRoute
-        guard let cancellation = safetyCancellation else { return }
+        guard let cancellation = safetyCancellation, let environment = proxyEnvironment else { return }
         DispatchQueue.global(qos: .utility).async {
             do {
-                let report = try policy.verify(preparation, interface: interface, checkDirect: checkDirect,
-                                               isCancelled: { cancellation.isCancelled }, progress: { stage in
+                let report = try policy.verifyStartup(preparation, interface: interface, checkDirect: checkDirect,
+                    isCancelled: { cancellation.isCancelled },
+                    health: { self.adapter.tunnelHealth(interface: interface) },
+                    recover: { self.adapter.recoverDefaultPeer(isCancelled: { cancellation.isCancelled }) },
+                    refresh: { try environment.refreshedSource(preparation) }, progress: { stage in
                     DispatchQueue.main.async {
                         guard generation == self.generation else { return }
                         self.safetyReport.stage = stage

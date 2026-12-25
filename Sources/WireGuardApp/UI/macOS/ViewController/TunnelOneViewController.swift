@@ -16,7 +16,7 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
     private var runtimes: [String: TunnelConfiguration] = [:]
     private var reportPending = false
     private var runtimePending = false
-    private var lastPublishedFingerprint: String?
+    private var lastPublishedFingerprint: Data?
     private var saving = false
     private var message = ""
     private var logs: [[String: String]] = []
@@ -134,17 +134,7 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
         // did not change. This keeps the native UI responsive while a tunnel
         // is connecting and leaves the DOM diffing to the page for real metric
         // updates.
-        let tunnelFingerprint = tunnels.map { item in
-            "\(String(describing: item["id"] ?? "")):\(String(describing: item["status"] ?? "")):\(String(describing: item["report"] ?? ""))"
-        }.joined(separator: ";")
-        let runtimeFingerprint: String
-        if let name = selectedName, let runtime = runtimes[name] {
-            runtimeFingerprint = String(describing: runtime)
-        } else {
-            runtimeFingerprint = ""
-        }
-        let logFingerprint = logs.prefix(2).map { "\($0["time"] ?? ""):\($0["message"] ?? "")" }.joined(separator: ";")
-        let fingerprint = "\(selectedName ?? "")|\(tunnelFingerprint)|\(logs.count):\(logFingerprint)|\(message)|\(saving)|\(String(describing: data["systemProxySummary"] ?? ""))|\(runtimeFingerprint)"
+        guard let fingerprint = try? JSONSerialization.data(withJSONObject: data, options: [.sortedKeys]) else { return }
         guard fingerprint != lastPublishedFingerprint else { return }
         lastPublishedFingerprint = fingerprint
         webView.callAsyncJavaScript("window.TunnelOne?.update(data)", arguments: ["data": data], in: nil, in: .page, completionHandler: nil)
@@ -166,7 +156,8 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
         // An inactive tunnel has no changing provider state. Read the last
         // report once after a failed attempt, then stop polling the shared
         // container until the next connection starts.
-        guard tunnel.status != .inactive || reports[tunnel.name] == nil else { return }
+        if tunnel.status == .inactive, let report = reports[name],
+           !["checking", "rolling-back"].contains(report.result) { return }
         if !reportPending {
             reportPending = true
             tunnel.getSafetyReport { [weak self] report in
@@ -176,7 +167,8 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
                     if self.reports[name]?.stage != report.stage || self.reports[name]?.result != report.result {
                         self.addLog("\(name)：\(report.stage)\(report.reason.map { " · " + $0 } ?? "")")
                         for check in report.checks {
-                            self.addLog((check.ok ? "\(check.name)：通过 · HTTP \(check.http)" : check.failureDescription) +
+                            let summary = check.http.isEmpty ? (check.detail ?? "") : "HTTP " + check.http
+                            self.addLog((check.ok ? "\(check.name)：通过 · \(summary)" : check.failureDescription) +
                                 (check.transport.map { " · \($0)" } ?? ""))
                         }
                     }

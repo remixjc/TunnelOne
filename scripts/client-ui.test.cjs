@@ -99,11 +99,23 @@ const { chromium } = require('playwright');
     tunnel.status = 'inactive'; tunnel.statusLabel = '未连接';
     tunnel.report = { time: 'fixture', stage: '已自动断开本次 WireGuard，保留原有系统代理',
       result: 'failed', reason: '国外代理连通检查失败', checks: [
+        { name: 'WireGuard 握手', ok: true, http: '', detail: '默认路由节点已握手' },
+        { name: '隧道双向通信', ok: false, http: '', detail: '已发送 32000 B，已接收 0 B' },
+        { name: '国内直连', ok: true, http: '200' },
         { name: '国外代理', ok: false, http: '000', exitCode: 7, detail: 'curl: (7) Failed to connect' }
       ] };
     await update();
     assert.equal(await page.locator('.to-status-title').innerText(), '安全启动未完成');
     assert.equal(await page.getByText('隧道与代理已连接').count(), 0);
+    for (const width of [1024, 390]) {
+      await page.setViewportSize({width, height: 760});
+      await page.getByText('已发送 32000 B，已接收 0 B').waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.screenshot({path: 'build/diagnosis-' + width + '.png'});
+    }
+    await page.getByRole('button', {name:'再次尝试连接'}).click();
+    assert.equal(await page.evaluate(() => window.nativeMessages.at(-1).action), 'connect');
+    await page.setViewportSize({width:1024, height:760});
     assert.equal(await page.getByText('失败 · 未收到 HTTP 响应').count(), 1);
     assert.match(await page.locator('.to-footnote').allTextContents().then(values => values.join(' ')), /Failed to connect.*curl 7/);
     await page.getByRole('button', { name: '连接日志', exact: true }).click();

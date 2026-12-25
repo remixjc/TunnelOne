@@ -56,6 +56,15 @@
     }
     let html = `<div class="to-status-panel" aria-live="polite"><div class="to-status-icon ${stateClass}">${icon(glyph)}</div><div class="to-status-copy"><div class="to-status-title">${title}</div><div class="to-status-detail">${esc(detail)}</div></div><div class="to-status-trailing"><span class="to-pill ${verified ? 'good' : ''}">${verified ? '连通检查通过' : esc(t.statusLabel)}</span></div></div>`;
     if (failed && !busy(t)) html += `<div class="to-notice error" role="alert">${icon('circle-alert')}<div><strong>${esc(report.reason || "检查未通过")}</strong><p>${esc(report.stage)}</p><div class="to-row to-notice-actions"><button class="to-button primary" data-action="connect" aria-label="再次尝试连接" type="button">重新连接</button><button class="to-button" data-page="logs" type="button">查看连接日志</button></div></div></div>`;
+    if (report?.checks?.length) {
+      const rows = report.checks.map(check => {
+        const http = !check.http ? '' : check.http === '000' ? ' · 未收到 HTTP 响应' : ' · HTTP ' + esc(check.http);
+        const detail = check.detail && (!check.http || !check.ok)
+          ? `<p class="to-footnote">${esc(check.detail)}${check.exitCode != null ? ` · curl ${esc(check.exitCode)}` : ''}</p>` : '';
+        return `<div class="to-setting-row"><span>${esc(check.name)}</span><span class="to-pill ${check.ok ? 'good' : ''}">${check.ok ? '通过' : '失败'}${http}</span></div>${detail}`;
+      });
+      html += section('连接诊断', '最近一次连接或代理变更的检查结果', rows.join(''));
+    }
     const locked = t.status !== 'inactive' || t.onDemandEnabled || snapshot.saving;
     const toggle = `<label class="to-switch"><input type="checkbox" role="switch" data-action="proxy-toggle" aria-label="连接时沿用系统代理" ${t.proxyEnabled ? 'checked' : ''} ${locked ? 'disabled' : ''}><span aria-hidden="true"></span></label>`;
     html += section(icon('shuffle') + '连接时沿用系统代理', '自动读取已启用的系统代理；没有代理时仅连接 WireGuard。',
@@ -70,7 +79,6 @@
     if (locked) html += `<p class="to-footnote">请断开隧道并关闭按需连接后更改代理开关。</p>`;
     html += fields([['本地地址', t.address], ['服务器', t.endpoint], ['DNS 服务器', t.dns], ['路由范围', t.allowedIPs]]);
     if (t.status === 'active') html += `<dl class="to-metrics"><div><dt>已接收</dt><dd></dd></div><div><dt>已发送</dt><dd></dd></div><div><dt>上次握手</dt><dd></dd></div></dl>`;
-    if (report?.checks?.length) html += section('连通性检查', '最近一次连接或代理变更的实际检查结果，不代表持续监控。', report.checks.map(check => `<div class="to-setting-row"><span>${esc(check.name)}</span><span class="to-pill ${check.ok ? 'good' : ''}">${check.ok ? '通过' : '失败'} · ${!check.http || check.http === '000' ? '未收到 HTTP 响应' : 'HTTP ' + esc(check.http)}</span></div>${!check.ok && check.detail ? `<p class="to-footnote">${esc(check.detail)}${check.exitCode != null ? ` · curl ${esc(check.exitCode)}` : ''}</p>` : ''}`).join(''));
     return html;
   }
   function configuration(t) {

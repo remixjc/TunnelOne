@@ -221,3 +221,17 @@ func wgVersion() *C.char {
 }
 
 func main() {}
+
+//export wgRecoverPeer
+func wgRecoverPeer(tunnelHandle int32, publicKey *C.char) bool {
+	dev, ok := tunnelHandles[tunnelHandle]
+	var key device.NoisePublicKey
+	if !ok || key.FromHex(C.GoString(publicKey)) != nil {
+		return false
+	}
+	peer := dev.LookupPeer(key)
+	if peer == nil || dev.BindUpdate() != nil {
+		return false
+	}
+	return peer.SendHandshakeInitiation(false) == nil
+}

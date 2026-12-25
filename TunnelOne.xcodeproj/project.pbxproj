@@ -51,6 +51,7 @@
 		4363283939F27DEDF66F0A73 /* TunnelConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80BE91D99E7459800274A078 /* TunnelConfiguration.swift */; };
 		48236618C58B75F0A966226B /* PacketTunnelSettingsGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA6906366FC11850BC2A2797 /* PacketTunnelSettingsGenerator.swift */; };
 		4BFE1E7D567A20F474131ADC /* TunnelConfiguration+WgQuickConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C60B05787AAB719AB347EDB /* TunnelConfiguration+WgQuickConfig.swift */; };
+		4C0C460FA7400872F920F409 /* TunnelHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9F3D79ABE125302E599D0C3 /* TunnelHealth.swift */; };
 		4E2872591D239F28F7600F73 /* x25519.c in Sources */ = {isa = PBXBuildFile; fileRef = 02FDF7F5352E7EF14EC128C6 /* x25519.c */; };
 		4F26C8C42363E51A5335AF8A /* TunnelConnectivityProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 006BB51E8A8484C0C620D5B4 /* TunnelConnectivityProbe.swift */; };
 		4FAF617C054848AA22556908 /* NSColor+Hex.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9D0F3D0C132B318DD9197C8 /* NSColor+Hex.swift */; };
@@ -142,6 +143,7 @@
 		FD99E68FBAE4ED2268939DC4 /* KeyValueRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA019ECB2042058345F02FE /* KeyValueRow.swift */; };
 		FEC8B61B886484180E85968E /* NETunnelProviderProtocol+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F2668DB3F6870B539FAEFB /* NETunnelProviderProtocol+Extension.swift */; };
 		FEEBB94DF29CB31F5F7E51EE /* TunnelOneWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446F0396E85D6C9A7BAE4FAD /* TunnelOneWebView.swift */; };
+		FF86BA2EBE9151D2073E229D /* TunnelHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9F3D79ABE125302E599D0C3 /* TunnelHealth.swift */; };
 		FFCB46E337ED62291A26BBD1 /* ringlogger.c in Sources */ = {isa = PBXBuildFile; fileRef = 680B1399A79251F33D780E8C /* ringlogger.c */; };
 /* End PBXBuildFile section */
 
@@ -336,6 +338,7 @@
 		E9B7AB31939140EB840763E9 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		F6639DA22892121A6C340702 /* TunnelViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelViewModel.swift; sourceTree = "<group>"; };
 		F84DF55E840A4386F60508C0 /* WireGuard-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "WireGuard-Bridging-Header.h"; sourceTree = "<group>"; };
+		F9F3D79ABE125302E599D0C3 /* TunnelHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelHealth.swift; sourceTree = "<group>"; };
 		FC737739C0DEB46C436C17E8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FE2D01EA6CA36A4262A90E59 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -392,6 +395,7 @@
 				92A51A057AD166A063E11CAA /* SystemExtensionConfiguration.swift */,
 				CAAAC6AE9EACCBF57A178EBF /* SystemProxySafetyStart.swift */,
 				D565BD22594C09420A2F8DAF /* SystemProxySnapshot.swift */,
+				F9F3D79ABE125302E599D0C3 /* TunnelHealth.swift */,
 			);
 			path = TunnelOneShared;
 			sourceTree = "<group>";
@@ -901,6 +905,7 @@
 				4BFE1E7D567A20F474131ADC /* TunnelConfiguration+WgQuickConfig.swift in Sources */,
 				4363283939F27DEDF66F0A73 /* TunnelConfiguration.swift in Sources */,
 				4F26C8C42363E51A5335AF8A /* TunnelConnectivityProbe.swift in Sources */,
+				FF86BA2EBE9151D2073E229D /* TunnelHealth.swift in Sources */,
 				2B50294422D3F1A2BD71081D /* WireGuardAdapter.swift in Sources */,
 				5724FEB1060B40943208BEBF /* key.c in Sources */,
 				BD4FE5C71B8A4BA91FD1F6CA /* main.swift in Sources */,
@@ -971,6 +976,7 @@
 				9D84EC82A2828796892861E6 /* TunnelDetailTableViewController.swift in Sources */,
 				2DEC1A6A54887B93F22A651E /* TunnelEditViewController.swift in Sources */,
 				50E8134ECF17B4B75858BFBB /* TunnelErrors.swift in Sources */,
+				4C0C460FA7400872F920F409 /* TunnelHealth.swift in Sources */,
 				8AE1C9113574EE4C317E8B88 /* TunnelImporter.swift in Sources */,
 				66E3A307C2124B3B1C6759CF /* TunnelListRow.swift in Sources */,
 				2F49001AED9C7B74D3BAFE4C /* TunnelOneViewController.swift in Sources */,
@@ -1239,8 +1245,8 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_PRECOMPILE_BRIDGING_HEADER = NO;
 				SWIFT_VERSION = 5.0;
-				VERSION_ID = 16;
-				VERSION_NAME = 1.0.3;
+				VERSION_ID = 17;
+				VERSION_NAME = 1.0.4;
 			};
 			name = Release;
 		};
@@ -1337,8 +1343,8 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_PRECOMPILE_BRIDGING_HEADER = NO;
 				SWIFT_VERSION = 5.0;
-				VERSION_ID = 16;
-				VERSION_NAME = 1.0.3;
+				VERSION_ID = 17;
+				VERSION_NAME = 1.0.4;
 			};
 			name = Debug;
 		};

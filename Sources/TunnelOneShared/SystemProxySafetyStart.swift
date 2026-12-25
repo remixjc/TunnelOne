@@ -26,6 +26,7 @@ public struct SafetyProbe: Codable, Equatable {
         self.transport = transport
     }
     public var failureDescription: String {
+        if http.isEmpty { return name + "未通过：" + (detail ?? "未确认") }
         let code = exitCode.map { "，curl \($0)" } ?? ""
         let response = http.isEmpty || http == "000" ? "未收到 HTTP 响应" : "HTTP \(http)"
         return "\(name)未通过（\(response)\(code)）" +
@@ -84,10 +85,44 @@ public struct SystemProxySafetyStart {
         return Preparation(sourceService: network.service, sourceInterface: network.interface, proxy: proxy)
     }
 
-    /// Called after the provider reports that its adapter is ready. Wait for the
-    /// system's Connected state before the command's one-second settling delay.
-    /// Every mutation is scoped to this
-    /// adapter's actual temporary service; Setup/preferences are never written.
+    // The direct request generates tunnel traffic even for peers without
+    // persistent keepalive. Inspect utun after probing, never UDP byte totals.
+    func verifyStartup(_ preparation: Preparation, interface: String, checkDirect: Bool,
+                       isCancelled: () -> Bool, health: () -> TunnelHealth,
+                       recover: () -> Bool, refresh: () throws -> Preparation,
+                       progress: (String) -> Void) throws -> SafetyStartReport {
+        var source = preparation
+        for attempt in 1...2 {
+            var report = try verify(source, interface: interface, checkDirect: checkDirect,
+                                    isCancelled: isCancelled, progress: {
+                progress(attempt == 1 ? $0 : "恢复验证 2/2 · " + $0)
+            })
+            let status = checkDirect ? health() : nil
+            let proxyFailed = source.proxy.hasProxy && report.checks.last?.ok == false
+            report.checks.insert(contentsOf: status?.checks ?? [], at: 0)
+            let failures = report.checks.filter { !$0.ok }
+            guard !failures.isEmpty else { return report }
+            report.result = "failed"
+            report.reason = failures.map(\.failureDescription).joined(separator: "\n")
+            guard attempt == 1, !isCancelled() else { return report }
+            if proxyFailed {
+                progress("重新读取系统代理")
+                let current = try refresh()
+                guard current.proxy == source.proxy else {
+                    report.reason = "检查期间系统代理已变化，请重新连接。"
+                    return report
+                }
+                source = current
+            }
+            if status?.needsRecovery == true {
+                progress("正在恢复隧道通信 · 1/1")
+                guard !isCancelled(), recover() else { return report }
+            } else if !proxyFailed { return report }
+        }
+        throw CancellationError()
+    }
+
+    /// Every mutation is scoped to this adapter's temporary service.
     public func verify(_ preparation: Preparation, interface: String, checkDirect: Bool = true,
                        isCancelled: () -> Bool = { false },
                        progress: (String) -> Void = { _ in }) throws -> SafetyStartReport {
@@ -104,16 +139,19 @@ public struct SystemProxySafetyStart {
             environment.pause()
         }
         guard connected else { throw Failure("等待系统确认 WireGuard Connected 超时。") }
-        progress("WireGuard 已连接，等待网络稳定")
+        progress("确认本次隧道服务")
+        var readyService: String?
         for _ in 0..<4 {
             try checkCancellation()
+            readyService = try? environment.tunnelService(interface: interface)
+            if readyService != nil { break }
             environment.pause()
         }
         try checkCancellation()
         guard try environment.tunnelConnected(interface: interface) else {
             throw Failure("WireGuard 在联网检查前已断开。")
         }
-        let service = try environment.tunnelService(interface: interface)
+        let service = try readyService ?? environment.tunnelService(interface: interface)
         guard service != preparation.sourceService else { throw Failure("本次隧道服务归属无效。") }
         progress("同步隧道代理")
         var report = SafetyStartReport()

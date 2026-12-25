@@ -2,6 +2,7 @@
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
 import Foundation
+import SystemConfiguration
 import NetworkExtension
 
 #if SWIFT_PACKAGE
@@ -45,6 +46,8 @@ public class WireGuardAdapter {
     public typealias LogHandler = (WireGuardLogLevel, String) -> Void
 
     /// Network routes monitor.
+    private var pathFilter = PhysicalPathFilter()
+    private var pendingRebind: DispatchWorkItem?
     private var networkMonitor: NWPathMonitor?
 
     /// Packet tunnel provider.
@@ -185,7 +188,9 @@ public class WireGuardAdapter {
             }
 
             let networkMonitor = NWPathMonitor()
-            networkMonitor.pathUpdateHandler = { [weak self] path in
+            self.pathFilter = PhysicalPathFilter()
+            networkMonitor.pathUpdateHandler = { [weak self, weak networkMonitor] path in
+                guard let networkMonitor, self?.networkMonitor === networkMonitor else { return }
                 self?.didReceivePathUpdate(path: path)
             }
             networkMonitor.start(queue: self.workQueue)
@@ -228,6 +233,8 @@ public class WireGuardAdapter {
                 return
             }
 
+            self.pendingRebind?.cancel()
+            self.pendingRebind = nil
             self.networkMonitor?.cancel()
             self.networkMonitor = nil
 
@@ -437,15 +444,92 @@ public class WireGuardAdapter {
         }
     }
 
+    // Read only the default peer handshake flag. Never persist the UAPI config.
+    func tunnelHealth(interface: String) -> TunnelHealth {
+        workQueue.sync {
+            var handshake: Bool?
+            if case .started(let handle, _) = state, let raw = wgGetConfig(handle) {
+                defer { free(raw) }
+                handshake = TunnelHealth.defaultHandshake(String(cString: raw))
+            }
+            var list: UnsafeMutablePointer<ifaddrs>?
+            var traffic: (UInt64, UInt64)?
+            if getifaddrs(&list) == 0, let first = list {
+                defer { freeifaddrs(first) }
+                for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+                    let item = entry.pointee
+                    guard item.ifa_addr?.pointee.sa_family == sa_family_t(AF_LINK),
+                          String(cString: item.ifa_name) == interface, let data = item.ifa_data else { continue }
+                    let counters = data.assumingMemoryBound(to: if_data.self).pointee
+                    traffic = (UInt64(counters.ifi_obytes), UInt64(counters.ifi_ibytes))
+                    break
+                }
+            }
+            return TunnelHealth(handshake: handshake, traffic: traffic)
+        }
+    }
+
+    private func refreshEndpoints(_ handle: Int32, _ settings: PacketTunnelSettingsGenerator) {
+        let refreshed = (try? makeSettingsGenerator(with: settings.tunnelConfiguration)) ?? settings
+        let (config, results) = refreshed.endpointUapiConfiguration()
+        logEndpointResolutionResults(results)
+        wgSetConfig(handle, config)
+    }
+
+    func recoverDefaultPeer(isCancelled: () -> Bool) -> Bool {
+        workQueue.sync {
+            guard !isCancelled(), case .started(let handle, let settings) = state,
+                  let peer = settings.tunnelConfiguration.peers.first(where: {
+                      $0.allowedIPs.contains { $0.stringRepresentation == "0.0.0.0/0" }
+                  }) else { return false }
+            refreshEndpoints(handle, settings)
+            guard !isCancelled() else { return false }
+            return wgRecoverPeer(handle, peer.publicKey.hexKey)
+        }
+    }
+
+    func resumeNetwork() {
+        workQueue.async {
+            guard case .started(let handle, let settings) = self.state else { return }
+            self.refreshEndpoints(handle, settings)
+            wgBumpSockets(handle)
+        }
+    }
+
+    /// Use the physical service address and router, excluding VPN routes.
+    private func physicalPath(_ path: Network.NWPath) -> String? {
+        guard path.status == .satisfied,
+              let nic = path.availableInterfaces.first(where: {
+                  [.wifi, .wiredEthernet, .cellular].contains($0.type)
+              }) else { return nil }
+        var key = nic.name
+        for family in ["IPv4", "IPv6"] {
+            let path = "State:/Network/Interface/\(nic.name)/\(family)"
+            if let info = SCDynamicStoreCopyValue(nil, path as CFString) as? [String: Any] {
+                key += (info["Addresses"] as? [String] ?? []).sorted().joined(separator: ",")
+                key += info["Router"] as? String ?? ""
+            }
+        }
+        return key
+    }
+
     /// Helper method used by network path monitor.
     /// - Parameter path: new network path
     private func didReceivePathUpdate(path: Network.NWPath) {
         self.logHandler(.verbose, "Network change detected with \(path.status) route and interface order \(path.availableInterfaces)")
 
         #if os(macOS)
-        if case .started(let handle, _) = self.state {
+        pendingRebind?.cancel()
+        let key = physicalPath(path)
+        guard pathFilter.schedule(key), let key else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, case .started(let handle, let settings) = self.state else { return }
+            self.pathFilter.commit(key)
+            self.refreshEndpoints(handle, settings)
             wgBumpSockets(handle)
         }
+        pendingRebind = work
+        workQueue.asyncAfter(deadline: .now() + .milliseconds(400), execute: work)
         #elseif os(iOS)
         switch self.state {
         case .started(let handle, let settingsGenerator):
