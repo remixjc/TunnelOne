@@ -76,6 +76,17 @@ final class SystemProxyTests: XCTestCase {
         XCTAssertFalse(result.ok)
     }
 
+    func testDomesticResponseAcceptsNormalWebsiteStatusCodes() throws {
+        let server = try ProxyServer(socks: false, status: "200 OK")
+        defer { server.stop() }
+        let snapshot = try SystemProxySnapshot(dictionary: [
+            "HTTPEnable": 1, "HTTPProxy": "127.0.0.1", "HTTPPort": server.port
+        ])
+        let result = SystemProxyProbe.run(snapshot: snapshot, isCancelled: { false })
+        XCTAssertTrue(result.ok, result.detail ?? result.http)
+        XCTAssertEqual(result.http, "200")
+    }
+
     /// Local protocol fixtures deliberately use an unresolvable target. A
     /// direct fallback cannot pass; the proxy must receive and answer the request.
     final class ProxyServer {

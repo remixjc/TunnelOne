@@ -8,8 +8,12 @@ import TunnelOnePolicy
 /// Preflight uses a captured dictionary; verification uses effective system
 /// settings (nil), so an explicitly forced proxy cannot mask a sync failure.
 enum SystemProxyProbe {
+    /// Domestic traffic is checked through the user's actual system proxy
+    /// rules. A DIRECT rule remains a valid result because Clash still made
+    /// the routing decision.
+    static let domesticURL = URL(string: "https://www.baidu.com/")!
     static func run(snapshot: SystemProxySnapshot?, isCancelled: @escaping () -> Bool,
-                    url: URL = URL(string: "https://www.google.com/generate_204")!,
+                    url: URL = domesticURL,
                     timeout: TimeInterval = 9) -> SafetyProbe {
         return probeWithRetry(timeout: timeout, isCancelled: isCancelled) { remaining in
             let operation = Operation(snapshot: snapshot, url: url, timeout: remaining)
@@ -92,10 +96,11 @@ enum SystemProxyProbe {
                 }
             }
             lock.lock(); defer { lock.unlock() }
-            let ok = code == 204
+            let domestic = url.host == SystemProxyProbe.domesticURL.host
+            let ok = domestic ? (200...399).contains(code) : code == 204
             let detail: String?
             if code == 407 { detail = "系统代理要求认证，无法自动取得该用户的代理凭据。" }
-            else if code != 0 && !ok { detail = "检测网站应返回 HTTP 204。请检查是否需要登录网络或调整代理规则。" }
+            else if code != 0 && !ok { detail = domestic ? "国内检测网站返回了异常状态。请检查代理规则。" : "检测网站应返回 HTTP 204。请检查是否需要登录网络或调整代理规则。" }
             else if let error = error, code == 0 {
                 let diagnostic = SystemProxyProbe.diagnostic(error as NSError, host: url.host ?? "检测网站")
                 detail = diagnostic.message

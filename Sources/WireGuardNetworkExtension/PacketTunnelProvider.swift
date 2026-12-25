@@ -182,7 +182,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private func verifySafety(_ policy: SystemProxySafetyStart, preparation: SystemProxySafetyStart.Preparation, generation: Int) {
         let interface = adapter.interfaceName ?? ""
-        let checkDirect = checkDefaultRoute
+        // When the user enabled an external system proxy, the real browser
+        // path is browser -> Clash rules -> network. Validate that path and
+        // allow DIRECT/PROXY to be decided by Clash. The raw utun probe is
+        // still useful for diagnostics, but must not reject proxy mode.
+        let checkDirect = checkDefaultRoute && !preparation.proxy.hasProxy
         guard let cancellation = safetyCancellation, let environment = proxyEnvironment else { return }
         DispatchQueue.global(qos: .utility).async {
             do {
