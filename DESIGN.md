@@ -35,4 +35,4 @@ TunnelOne 是 macOS 上的 WireGuard 隧道客户端，核心任务是让用户�
 连接失败时区分未收到 HTTP 响应与服务器返回的状态码。保留失败阶段，允许在断开后重试，连接中的状态继续以原生报告为准。
 
 ### 标志
-标志采用钴蓝（`#2045CC`）底和白色图形。拱顶代表隧道，数字 1 的竖笔向左展开成路面，右侧留出第二条路径。菜单栏使用单色模板，连接时依次点亮拱门和两条路径。以 `website/assets/icon.svg` 为母版，修改后执行 `uv run scripts/generate_icons.py` 同步 macOS、Windows 和客户端标题栏。概念稿由 Krill 生成，发布资源采用手工重绘的 SVG 及其导出文件。
+「双轨」标志采用深海蓝（`#031034`）底，薄荷绿和冰白两条曲线共同指向右上方的箭头，代表一次连接中 WireGuard 与系统代理协同工作。菜单栏使用独立的单色轮廓，加宽轨道间距，连接时依次点亮两条轨道和箭头。以 `website/assets/icon.svg` 为母版，修改后执行 `uv run scripts/generate_icons.py` 同步 macOS、Windows 和客户端标题栏。概念稿由 Krill 生成，发布资源采用手工重绘的 SVG 及其导出文件。

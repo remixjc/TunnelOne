@@ -6,7 +6,6 @@
 from io import BytesIO
 import json
 from pathlib import Path
-from xml.etree import ElementTree
 from PIL import Image
 from resvg_py import svg_to_bytes
 
@@ -15,7 +14,6 @@ app = root / "Sources/WireGuardApp"
 assets = app / "UI/macOS/Assets.xcassets"
 source = (root / "website/assets/icon.svg").read_bytes()
 (app / "Resources/TunnelOneUI/icon.svg").write_bytes(source)
-paths = [p.attrib["d"] for p in ElementTree.fromstring(source).findall(".//{*}path")]
 
 
 def render(svg, size):
@@ -38,8 +36,13 @@ sizes = [(s, s) for s in (16, 20, 24, 32, 40, 48, 64, 128, 256)]
 icon(256).save(root / "Windows/TunnelOne.Windows/app.ico", sizes=sizes,
                append_images=[icon(s) for s, _ in sizes[:-1]])
 
-# macOS tints template images. Keep the two lanes separated at 1x and
-# illuminate the portal, then each lane, in the three connection frames.
+# At 22 pt, inset both tails and widen the gap so the lanes remain
+# distinguishable without color. Light the lanes first, then the arrow.
+status_paths = (
+    "M8 64Q27 42 48 38Q59 36 68 29L76 37Q68 44 52 48Q30 56 15 84Z",
+    "M26 88C28 65 49 55 64 48Q74 43 79 37L85 44C65 59 45 61 44 88Z",
+    "M55 14H92V51Z",
+)
 for state, opacity in {
     "": (1, 1, 1), "Dimmed": (.46, .46, .46),
     "Dot1": (1, .25, .25), "Dot2": (1, 1, .25), "Dot3": (1, 1, 1)
@@ -47,9 +50,7 @@ for state, opacity in {
     directory = assets / f"StatusBarIcon{state}.imageset"
     for item in json.loads((directory / "Contents.json").read_text())["images"]:
         size = 22 * int(item["scale"].rstrip("x"))
-        glyph = list(paths)
-        glyph[2] = "M63 65h5l10 19H56Z"
-        shapes = "".join(f'<path d="{d}" opacity="{alpha}"/>' for d, alpha in zip(glyph, opacity))
+        shapes = "".join(f'<path d="{d}" opacity="{alpha}"/>' for d, alpha in zip(status_paths, opacity))
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">{shapes}</svg>'
         render(svg, size).save(directory / item["filename"])
 print("Rendered TunnelOne icons for macOS and Windows.")

@@ -1,8 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
-  <rect width="100" height="100" rx="22" fill="#2045CC"/>
-  <g fill="#FFFFFF">
-    <path d="M18 73V47a32 32 0 0 1 64 0v26l-9-5.625V47a23 23 0 0 0-46 0v20.375Z"/>
-    <path d="M38 41l14-8.75h6V59q0 3-1.6 5.5L44 84H11l36-22.5V44.25L38 49Z"/>
-    <path d="M62 64h5l11 20H55Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 440">
+  <defs>
+    <clipPath id="tile">
+      <rect width="440" height="440" rx="86"/>
+    </clipPath>
+    <linearGradient id="mint" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#30D6BE"/>
+      <stop offset="1" stop-color="#94F5E8"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2=".6" y2="1">
+      <stop offset=".45" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D6E8FC"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="440" height="440" fill="#031034"/>
+    <path fill="url(#mint)" d="M0 284C73 196 139 165 210 149Q259 139 291 115L314 137C251 185 178 170 87 292Q43 352 17 440H0Z"/>
+    <path fill="url(#ice)" d="M68 440C73 321 161 237 242 195Q292 170 317 146L255 88Q252 85 257 85H386Q389 85 389 88V210Q389 214 386 211L344 171Q321 192 276 218C200 263 161 333 161 440Z"/>
   </g>
 </svg>

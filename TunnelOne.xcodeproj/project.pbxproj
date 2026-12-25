@@ -1239,8 +1239,8 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_PRECOMPILE_BRIDGING_HEADER = NO;
 				SWIFT_VERSION = 5.0;
-				VERSION_ID = 15;
-				VERSION_NAME = 1.0.1;
+				VERSION_ID = 16;
+				VERSION_NAME = 1.0.2;
 			};
 			name = Release;
 		};
@@ -1337,8 +1337,8 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_PRECOMPILE_BRIDGING_HEADER = NO;
 				SWIFT_VERSION = 5.0;
-				VERSION_ID = 15;
-				VERSION_NAME = 1.0.1;
+				VERSION_ID = 16;
+				VERSION_NAME = 1.0.2;
 			};
 			name = Debug;
 		};
