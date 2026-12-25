@@ -16,6 +16,7 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
     private var runtimes: [String: TunnelConfiguration] = [:]
     private var reportPending = false
     private var runtimePending = false
+    private var lastPublishedFingerprint: String?
     private var saving = false
     private var message = ""
     private var logs: [[String: String]] = []
@@ -30,7 +31,12 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
     override func loadView() {
         let content = TunnelOneWebView()
         content.onMessage = { [weak self] in self?.receive($0) }
-        content.onReady = { [weak self] in self?.publish() }
+        content.onReady = { [weak self] in
+            // The first model may be prepared before WebKit finishes loading.
+            // Force one bridge update after the page exposes TunnelOne.update.
+            self?.lastPublishedFingerprint = nil
+            self?.publish()
+        }
         webView = content.webView
         view = content
         reloadTunnels()
@@ -123,6 +129,24 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
             "systemProxySummary": (try? SystemProxySnapshot(dictionary: SCDynamicStoreCopyProxies(nil) as? [String: Any] ?? [:]).summary) ?? "系统代理配置无效",
             "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         ]
+        // Status notifications and the one-second runtime timer can arrive at
+        // the same time. Avoid crossing the WebKit bridge when the view model
+        // did not change. This keeps the native UI responsive while a tunnel
+        // is connecting and leaves the DOM diffing to the page for real metric
+        // updates.
+        let tunnelFingerprint = tunnels.map { item in
+            "\(String(describing: item["id"] ?? "")):\(String(describing: item["status"] ?? "")):\(String(describing: item["report"] ?? ""))"
+        }.joined(separator: ";")
+        let runtimeFingerprint: String
+        if let name = selectedName, let runtime = runtimes[name] {
+            runtimeFingerprint = String(describing: runtime)
+        } else {
+            runtimeFingerprint = ""
+        }
+        let logFingerprint = logs.prefix(2).map { "\($0["time"] ?? ""):\($0["message"] ?? "")" }.joined(separator: ";")
+        let fingerprint = "\(selectedName ?? "")|\(tunnelFingerprint)|\(logs.count):\(logFingerprint)|\(message)|\(saving)|\(String(describing: data["systemProxySummary"] ?? ""))|\(runtimeFingerprint)"
+        guard fingerprint != lastPublishedFingerprint else { return }
+        lastPublishedFingerprint = fingerprint
         webView.callAsyncJavaScript("window.TunnelOne?.update(data)", arguments: ["data": data], in: nil, in: .page, completionHandler: nil)
     }
 
@@ -139,6 +163,10 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
                 }
             }
         } else if tunnel.status == .inactive { runtimes[name] = nil }
+        // An inactive tunnel has no changing provider state. Read the last
+        // report once after a failed attempt, then stop polling the shared
+        // container until the next connection starts.
+        guard tunnel.status != .inactive || reports[tunnel.name] == nil else { return }
         if !reportPending {
             reportPending = true
             tunnel.getSafetyReport { [weak self] report in
@@ -153,10 +181,29 @@ final class TunnelOneViewController: NSViewController, TunnelEditViewControllerD
                         }
                     }
                     self.reports[name] = report
+                    if ["failed", "preflight-failed", "rollback-failed"].contains(report.result) {
+                        // The report card is the single source of truth for a
+                        // safety failure. Remove the temporary bridge notice
+                        // once its detailed checks are available.
+                        self.message = ""
+                    }
                 }
                 self.publish()
             }
         }
+    }
+
+    /// Safety failures are already rendered by the TunnelOne page. Keeping
+    /// them inline matches the prototype and avoids a second, blocking sheet
+    /// over the state the user needs to inspect.
+    func showInlineActivationFailure(tunnel: TunnelContainer, error: TunnelsManagerActivationError) {
+        selectedName = tunnel.name
+        if case .activationFailedWithExtensionError(_, let detail, _) = error {
+            message = detail
+        } else {
+            message = error.alertText.message
+        }
+        publish()
     }
 
     private func addLog(_ text: String) {

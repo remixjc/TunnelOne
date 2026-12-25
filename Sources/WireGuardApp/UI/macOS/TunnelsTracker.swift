@@ -106,6 +106,12 @@ extension TunnelsTracker: TunnelsManagerActivationDelegate {
     }
 
     func tunnelActivationFailed(tunnel: TunnelContainer, error: TunnelsManagerActivationError) {
+        if case .activationFailedWithExtensionError = error,
+           let manageTunnelsRootVC = manageTunnelsRootVC,
+           manageTunnelsRootVC.view.window?.isVisible ?? false {
+            manageTunnelsRootVC.showInlineActivationFailure(tunnel: tunnel, error: error)
+            return
+        }
         if let manageTunnelsRootVC = manageTunnelsRootVC, manageTunnelsRootVC.view.window?.isVisible ?? false {
             ErrorPresenter.showErrorAlert(error: error, from: manageTunnelsRootVC)
         } else {

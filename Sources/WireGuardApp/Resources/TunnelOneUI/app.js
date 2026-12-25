@@ -55,7 +55,7 @@
       title = '安全启动未完成'; detail = report.result === 'preflight-failed' ? '请检查代理服务后重试。' : '请查看下方的检查结果。'; stateClass = 'warn'; glyph = 'shield-alert';
     }
     let html = `<div class="to-status-panel" aria-live="polite"><div class="to-status-icon ${stateClass}">${icon(glyph)}</div><div class="to-status-copy"><div class="to-status-title">${title}</div><div class="to-status-detail">${esc(detail)}</div></div><div class="to-status-trailing"><span class="to-pill ${verified ? 'good' : ''}">${verified ? '连通检查通过' : esc(t.statusLabel)}</span></div></div>`;
-    if (failed && !busy(t)) html += `<div class="to-notice error" role="alert">${icon('circle-alert')}<div><strong>${esc(report.reason || "检查未通过")}</strong><p>${esc(report.stage)}</p></div></div>`;
+    if (failed && !busy(t)) html += `<div class="to-notice error" role="alert">${icon('circle-alert')}<div><strong>${esc(report.reason || "检查未通过")}</strong><p>${esc(report.stage)}</p><div class="to-row to-notice-actions"><button class="to-button primary" data-action="connect" aria-label="再次尝试连接" type="button">重新连接</button><button class="to-button" data-page="logs" type="button">查看连接日志</button></div></div></div>`;
     const locked = t.status !== 'inactive' || t.onDemandEnabled || snapshot.saving;
     const toggle = `<label class="to-switch"><input type="checkbox" role="switch" data-action="proxy-toggle" aria-label="连接时沿用系统代理" ${t.proxyEnabled ? 'checked' : ''} ${locked ? 'disabled' : ''}><span aria-hidden="true"></span></label>`;
     html += section(icon('shuffle') + '连接时沿用系统代理', '自动读取已启用的系统代理；没有代理时仅连接 WireGuard。',
